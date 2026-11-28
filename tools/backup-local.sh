@@ -38,6 +38,10 @@ EXCLUDE_LIST=(
     "phpcs.xml"
     "logs"
     "AGENTS.md"
+    "tests"
+    "tools"
+    "check.sh"
+    "backups"
 )
 
 # --- ZIP & COPY (READ ONLY) ---
@@ -53,10 +57,12 @@ FOLDER_NAME=$(basename "$WORKSPACE_DIR")
 # Move to the parent directory of the plugin
 cd "$(dirname "$WORKSPACE_DIR")" || exit 1
 
-# Automatically exclude all root dot-items from the zip
+# Automatically exclude all root dot-items and nested OS metadata files
 ZIP_EXCLUDES=(
     "-x" "$FOLDER_NAME/.*"
     "-x" "$FOLDER_NAME/.*/*"
+    "-x" "*/.directory"
+    "-x" "*/.DS_Store"
 )
 
 # Dynamically add your custom exclusions to the zip
