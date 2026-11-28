@@ -431,120 +431,110 @@ function frl_get_default_fields_sections() {
 }
 
 /**
- * Load option metadata from config-options.php (returns processed option defaults with value, autoload, type)
- * @return array Option metadata keyed by option ID
+ * Load option metadata from config/config-options.php (constant-derived; per-request static only).
+ *
+ * @return array Option metadata keyed by option ID.
  */
 function frl_load_config_options_defaults() {
-	$processed_fields = frl_cache_remember(
-		'options',
-		'config_options_defaults',
-		function () {
-			$flat_fields                 = frl_load_config_options_fields_flat();
-			$internally_processed_fields = array();
-			if ( frl_is_array_not_empty( $flat_fields ) ) {
-				foreach ( $flat_fields as $field_definition_item ) {
-					if ( ! isset( $field_definition_item['id'] ) || empty( $field_definition_item['id'] ) ) {
-						continue;
-					}
-					$skip_due_to_formatter = false;
-					if ( defined( 'FRL_FIELD_FORMATTERS' ) && is_array( FRL_FIELD_FORMATTERS ) ) {
-						if ( isset( $field_definition_item['type'] ) && in_array( $field_definition_item['type'], FRL_FIELD_FORMATTERS, true ) ) {
-							$skip_due_to_formatter = true;
-						}
-					}
-					if ( $skip_due_to_formatter ) {
-						continue;
-					}
-					$option_id_from_ui_def   = $field_definition_item['id'];
-					$field_type              = $field_definition_item['type'] ?? 'text';
-					$default_val_from_ui_def = $field_definition_item['default'] ?? null;
-					$normalized_default      = frl_normalize_option( $default_val_from_ui_def, $field_type );
-					$autoload_from_ui_def    = frl_normalize_autoload( $field_definition_item['autoload'] ?? 'no' );
-					$internally_processed_fields[ $option_id_from_ui_def ] = array(
-						'value'    => $normalized_default,
-						'autoload' => $autoload_from_ui_def,
-						'type'     => $field_type,
-					);
+	static $processed_fields = null;
+	if ( null !== $processed_fields ) {
+		return $processed_fields;
+	}
+
+	$flat_fields      = frl_load_config_options_fields_flat();
+	$processed_fields = array();
+	if ( frl_is_array_not_empty( $flat_fields ) ) {
+		foreach ( $flat_fields as $field_definition_item ) {
+			if ( ! isset( $field_definition_item['id'] ) || empty( $field_definition_item['id'] ) ) {
+				continue;
+			}
+			$skip_due_to_formatter = false;
+			if ( defined( 'FRL_FIELD_FORMATTERS' ) && is_array( FRL_FIELD_FORMATTERS ) ) {
+				if ( isset( $field_definition_item['type'] ) && in_array( $field_definition_item['type'], FRL_FIELD_FORMATTERS, true ) ) {
+					$skip_due_to_formatter = true;
 				}
 			}
-			return $internally_processed_fields;
+			if ( $skip_due_to_formatter ) {
+				continue;
+			}
+			$option_id_from_ui_def                      = $field_definition_item['id'];
+			$field_type                                 = $field_definition_item['type'] ?? 'text';
+			$default_val_from_ui_def                    = $field_definition_item['default'] ?? null;
+			$normalized_default                         = frl_normalize_option( $default_val_from_ui_def, $field_type );
+			$autoload_from_ui_def                       = frl_normalize_autoload( $field_definition_item['autoload'] ?? 'no' );
+			$processed_fields[ $option_id_from_ui_def ] = array(
+				'value'    => $normalized_default,
+				'autoload' => $autoload_from_ui_def,
+				'type'     => $field_type,
+			);
 		}
-	);
+	}
+
 	return $processed_fields;
 }
 
 /**
- * Load option metadata from FRL_OPTIONS_RUNTIME (returns processed option defaults with value, autoload, type)
- * @return array Option metadata keyed by option ID
+ * Load option metadata from FRL_OPTIONS_RUNTIME (constant-derived; per-request static only).
+ *
+ * @return array Option metadata keyed by option ID.
  */
 function frl_load_runtime_options_defaults() {
-	$all_defaults = frl_cache_remember(
-		'options',
-		'runtime_options_defaults',
-		function () {
-			$defaults = array();
+	static $defaults = null;
+	if ( null !== $defaults ) {
+		return $defaults;
+	}
 
-			foreach ( FRL_OPTIONS_RUNTIME as $key => $data ) {
-				$field_type    = $data['type'] ?? 'text'; // @phpstan-ignore-line
-				$field_default = $data['default'] ?? null; // @phpstan-ignore-line
-				$field_default = frl_normalize_option( $field_default, $field_type );
-				$autoload      = 'no'; // Default autoload for runtime options
+	$defaults = array();
+	foreach ( FRL_OPTIONS_RUNTIME as $key => $data ) {
+		$field_type       = $data['type'] ?? 'text'; // @phpstan-ignore-line
+		$field_default    = $data['default'] ?? null; // @phpstan-ignore-line
+		$field_default    = frl_normalize_option( $field_default, $field_type );
+		$defaults[ $key ] = array(
+			'value'    => $field_default,
+			'autoload' => 'no',
+			'type'     => $field_type,
+		);
+	}
 
-				// Build 'options' format
-				$defaults[ $key ] = array(
-					'value'    => $field_default,
-					'autoload' => $autoload,
-					'type'     => $field_type,
-				);
-			}
-
-			return $defaults;
-		}
-	);
-
-	return $all_defaults;
+	return $defaults;
 }
 
 /**
- * Load field definitions from FRL_OPTIONS_RUNTIME (returns field configurations for admin UI)
+ * Load field definitions from FRL_OPTIONS_RUNTIME (constant-derived; per-request static only).
+ *
  * @return array Field definition arrays with id, type, default, section, etc.
  */
 function frl_load_runtime_options_fields() {
-	$all_defaults = frl_cache_remember(
-		'adminui',
-		'runtime_options_fields',
-		function () {
-			$fields = array();
+	static $fields = null;
+	if ( null !== $fields ) {
+		return $fields;
+	}
 
-			foreach ( FRL_OPTIONS_RUNTIME as $key => $data ) {
-				/** @phpstan-ignore-next-line */
-				$field_type = $data['type'] ?? 'text';
-				/** @phpstan-ignore-next-line */
-				$field_default = $data['default'] ?? null;
-				$field_default = frl_normalize_option( $field_default, $field_type );
-				$autoload      = 'no'; // Default autoload for runtime options
+	$fields = array();
+	foreach ( FRL_OPTIONS_RUNTIME as $key => $data ) {
+		/** @phpstan-ignore-next-line */
+		$field_type = $data['type'] ?? 'text';
+		/** @phpstan-ignore-next-line */
+		$field_default = $data['default'] ?? null;
+		$field_default = frl_normalize_option( $field_default, $field_type );
 
-				// Build 'fields' format
-				$fields[] = array(
-					'id'          => $key,
-					'default'     => $field_default,
-					'type'        => $field_type,
-					'autoload'    => $autoload,
-					'section'     => 'runtime',
-					'label'       => null,  // No UI metadata needed
-					'description' => null,
-				);
-			}
+		$fields[] = array(
+			'id'          => $key,
+			'default'     => $field_default,
+			'type'        => $field_type,
+			'autoload'    => 'no',
+			'section'     => 'runtime',
+			'label'       => null,
+			'description' => null,
+		);
+	}
 
-			return $fields;
-		}
-	);
-
-	return $all_defaults;
+	return $fields;
 }
 
 /**
- * Load field definitions from FRL_OPTIONS_RUNTIME (returns field configurations for admin UI)
+ * Load field definitions from FRL_REWRITER_MULTILINGUAL_CPT (constant-derived; per-request static only).
+ *
  * @return array Field definition arrays with id, type, default, section, etc.
  */
 function frl_load_runtime_cpt_options_fields() {
@@ -552,101 +542,77 @@ function frl_load_runtime_cpt_options_fields() {
 		return array();
 	}
 
-	$cpt_fields = frl_cache_remember(
-		'adminui',
-		'runtime_translate_cpt_slugs',
-		function () {
-			$fields     = array();
-			$field_type = 'textlist';
-			$autoload   = 'no'; // Default autoload for runtime options
+	static $fields = null;
+	if ( null !== $fields ) {
+		return $fields;
+	}
 
-			foreach ( FRL_REWRITER_MULTILINGUAL_CPT as $slug ) {
-				$opt_key = 'rewriter_translate_cpt_slugs_' . $slug;
+	$fields = array();
+	foreach ( FRL_REWRITER_MULTILINGUAL_CPT as $slug ) {
+		$fields[] = array(
+			'id'          => 'rewriter_translate_cpt_slugs_' . $slug,
+			'default'     => '',
+			'type'        => 'textlist',
+			'autoload'    => 'no',
+			'section'     => 'runtime',
+			'restricted'  => true,
+			'label'       => null,
+			'description' => null,
+		);
+	}
 
-				// Build 'fields' format
-				$fields[] = array(
-					'id'          => $opt_key,
-					'default'     => '',
-					'type'        => $field_type,
-					'autoload'    => $autoload,
-					'section'     => 'runtime',
-					'restricted'  => true,
-					'label'       => null,  // No UI metadata needed
-					'description' => null,
-				);
-			}
-
-			return $fields;
-		}
-	);
-
-	return $cpt_fields;
+	return $fields;
 }
 
 /**
- * Load field definitions from config-options.php (returns field configurations for admin UI)
+ * Load field definitions from config/config-options.php (constant-derived; per-request static only).
+ *
  * @return array Field definition arrays with id, type, default, label, description, etc.
  */
 function frl_load_config_options_fields() {
-	$config_fields = frl_cache_remember(
-		'adminui',
-		'config_options_fields',
-		function () {
-			// Flatten the hierarchical structure (config-default-fields.php only)
-			// Every flat field carries its id (FRL_FIELD_ATTRIBUTES computes it), formatting fields included.
-			return frl_load_config_options_fields_flat();
-		}
-	);
-
-	return $config_fields;
+	return frl_load_config_options_fields_flat();
 }
 
 /**
- * Load config field definitions in flat format (converts FRL_DEFAULT_FIELDS hierarchical structure to flat array)
- * @return array Flat field definitions from config-options.php
+ * Load config field definitions in flat format from FRL_DEFAULT_FIELDS (constant-derived; per-request static only).
+ *
+ * @return array Flat field definitions from config/config-options.php.
  */
 function frl_load_config_options_fields_flat() {
-	$flat_fields = frl_cache_remember(
-		'adminui',
-		'config_options_fields_flat',
-		function () {
-			$result = array();
+	static $result = null;
+	if ( null !== $result ) {
+		return $result;
+	}
 
-			foreach ( FRL_DEFAULT_FIELDS as $section_id => $section ) {
-				if ( ! frl_is_array_not_empty( $section, 'fields' ) ) {
-					continue;
-				}
+	$result = array();
+	foreach ( FRL_DEFAULT_FIELDS as $section_id => $section ) {
+		if ( ! frl_is_array_not_empty( $section, 'fields' ) ) {
+			continue;
+		}
 
-				foreach ( $section['fields'] as $field_id => $field ) {
-					// Build the flat structure dynamically using FRL_FIELD_ATTRIBUTES
-					$field_result = array();
+		foreach ( $section['fields'] as $field_id => $field ) {
+			$field_result = array();
 
-					foreach ( FRL_FIELD_ATTRIBUTES as $attribute => $default_value ) {
-						if ( $default_value === '__COMPUTED__' ) {
-							// Handle computed values
-							switch ( $attribute ) {
-								case 'section':
-									$field_result[ $attribute ] = $section_id;
-									break;
-								case 'id':
-									$field_result[ $attribute ] = $field_id;
-									break;
-							}
-						} else {
-							// Use field value if exists, otherwise use the default from FRL_FIELD_ATTRIBUTES
-							$field_result[ $attribute ] = $field[ $attribute ] ?? $default_value;
-						}
+			foreach ( FRL_FIELD_ATTRIBUTES as $attribute => $default_value ) {
+				if ( $default_value === '__COMPUTED__' ) {
+					switch ( $attribute ) {
+						case 'section':
+							$field_result[ $attribute ] = $section_id;
+							break;
+						case 'id':
+							$field_result[ $attribute ] = $field_id;
+							break;
 					}
-
-					$result[] = $field_result;
+				} else {
+					$field_result[ $attribute ] = $field[ $attribute ] ?? $default_value;
 				}
 			}
 
-			return $result;
+			$result[] = $field_result;
 		}
-	);
+	}
 
-	return $flat_fields;
+	return $result;
 }
 
 /**

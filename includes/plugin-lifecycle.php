@@ -484,19 +484,12 @@ function frl_flush_rewrite_rules(): void {
 }
 
 /**
- * Schedules a single cron event to flush rewrite rules after 15 seconds.
- *
- * Used when a synchronous flush would be too expensive (page-slug changes,
- * frontend requests, third-party cache purge handlers).
- *
- * The cron callback is frl_flush_rewrite_rules().
+ * Request a deferred rewrite flush via the unified pending-flag path.
  *
  * @return void
  */
 function frl_schedule_rewrite_flush(): void {
-	if ( ! wp_next_scheduled( 'frl_flush_rewrite_rules' ) ) {
-		wp_schedule_single_event( time() + 15, 'frl_flush_rewrite_rules' );
-	}
+	frl_request_rewrite_flush();
 }
 
 /**

@@ -406,25 +406,8 @@ final class Frl_Rewriter implements Frl_Rewriter_Interface {
 			self::invalidate_rewriter_caches();
 		}
 
-		if ( $deferred ) {
-			frl_request_rewrite_flush();
-			return;
-		}
-
-		// One flush per request, after every option write of a settings save.
-		static $flush_scheduled = false;
-		if ( $flush_scheduled ) {
-			return;
-		}
-		$flush_scheduled = true;
-
-		add_action(
-			'shutdown',
-			static function (): void {
-				flush_rewrite_rules( true );
-			},
-			0
-		);
+		// Single canonical flush path: pending flag consumed at wp_loaded/20 on admin/cron/CLI.
+		frl_request_rewrite_flush();
 	}
 
 	/**
@@ -625,33 +608,9 @@ final class Frl_Rewriter implements Frl_Rewriter_Interface {
 					3
 				);
 
-				// Fast path: rewrite_rules is autoloaded — skip transient reads on normal requests.
-				if ( get_option( 'rewrite_rules' ) !== false ) {
-					return;
-				}
-
-				// Repair absent rewrite_rules (normal WP state during any flush cycle):
-				// one attempt per minute, five per hour, then automatic repair pauses.
-				$retry_count = (int) frl_get_transient( 'rewrite_flush_retry_count' );
-
-				if ( $retry_count >= 5 ) {
-					frl_log(
-						'Rewrite rules still absent after {count} repair attempts in the last hour - pausing automatic repair',
-						array( 'count' => $retry_count )
-					);
-					return;
-				}
-
-				if ( ! frl_get_transient( 'rewrite_flush_cooldown' ) ) {
-					frl_set_transient( 'rewrite_flush_cooldown', true, 60 );
-					frl_flush_rewrite_rules();
-
-					// A repair that stored rules worked: reset the counter, otherwise back off.
-					if ( get_option( 'rewrite_rules' ) !== false ) {
-						frl_delete_transient( 'rewrite_flush_retry_count' );
-					} else {
-						frl_set_transient( 'rewrite_flush_retry_count', $retry_count + 1, HOUR_IN_SECONDS );
-					}
+				// Fast path: rewrite_rules is autoloaded; request a flush via the unified path if absent.
+				if ( get_option( 'rewrite_rules' ) === false ) {
+					frl_request_rewrite_flush();
 				}
 			},
 			10,

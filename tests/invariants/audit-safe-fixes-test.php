@@ -550,4 +550,17 @@ frl_test_ok(
 	'L4/L6/L7/L10: uploads backups dir, add_filter on attachment metadata, no E_USER_ERROR, wp_remote_post webhook'
 );
 
+// 34. M12 & L9: unified rewrite-flush path; constant-derived option loaders use static only.
+frl_test_ok(
+	! str_contains( $rewriter_src, "'rewrite_flush_retry_count'" ) &&
+	! str_contains( $rewriter_src, "'shutdown'" ),
+	'M12: shutdown flush closure and missing-rules retry transients consolidated into frl_request_rewrite_flush()'
+);
+frl_test_ok(
+	! str_contains( $opt_src, "'config_options_defaults'" ) &&
+	! str_contains( $opt_src, "'runtime_options_defaults'" ) &&
+	! str_contains( $opt_src, "'config_options_fields_flat'" ),
+	'L9: constant-derived option loaders use per-request static only (no Redis/transient trips)'
+);
+
 frl_test_done();
