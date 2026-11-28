@@ -118,30 +118,27 @@ final class Frl_Translation_Service {
 	 * @return string
 	 */
 	public function get_language(): string {
-		if ( $this->language_cache === null ) {
-			// First, get the language from the adapter (which calls Polylang's
-			// pll_current_language()). On subdomains this correctly returns 'ru'.
-			$language = $this->adapter->get_current_language();
+		if ( $this->language_cache !== null ) {
+			return $this->language_cache;
+		}
 
-			// Fallback: if the adapter returned nothing (e.g. Polylang not ready
-			// on early AJAX requests), try to derive language from the query var.
-			// IMPORTANT: this must NOT overwrite a valid adapter result, otherwise language override is silently discarded.
-			if ( empty( $language ) ) {
-				global $wp_query;
-				if ( isset( $wp_query->query['lang'] ) && is_string( $wp_query->query['lang'] ) && strlen( $wp_query->query['lang'] ) === 2 ) {
-					$language = $wp_query->query['lang'];
-				}
+		$language = $this->adapter->get_current_language();
+
+		// Fallback when Polylang has not resolved yet (e.g. early AJAX or pre-parse_query).
+		if ( empty( $language ) ) {
+			global $wp_query;
+			if ( isset( $wp_query->query['lang'] ) && is_string( $wp_query->query['lang'] ) && strlen( $wp_query->query['lang'] ) === 2 ) {
+				$language = $wp_query->query['lang'];
 			}
+		}
 
+		// Memoize only after Polylang has finalized the request language so early callers never lock in a fallback.
+		if ( ! empty( $language ) && ( ! function_exists( 'did_action' ) || did_action( 'pll_language_defined' ) ) ) {
 			$this->language_cache = $language;
+			return $this->language_cache;
 		}
 
-		// Ensure we never return an empty string (e.g. from Polylang on AJAX)
-		if ( empty( $this->language_cache ) ) {
-			$this->language_cache = frl_get_default_language_fallback();
-		}
-
-		return $this->language_cache;
+		return ! empty( $language ) ? $language : frl_get_default_language_fallback();
 	}
 
 	/**
@@ -210,12 +207,8 @@ final class Frl_Translation_Service {
 			return $str;
 		}
 
-		$version = $this->get_translation_version();
-		// Include $language in the cache key: the cache manager's automatic
-		// language prefix (generate_key) uses frl_get_language() which returns
-		// the request language — during REST API requests (e.g. WS Form submit)
-		// this may differ from the explicit target language passed by the caller.
-		$cache_key = md5( $str . '_' . $language . '_' . $version );
+		$version   = $this->get_translation_version();
+		$cache_key = md5( $str . '_' . $version );
 
 		return frl_cache_remember(
 			'translations',
@@ -228,7 +221,9 @@ final class Frl_Translation_Service {
 					return frl_validate_html_fragment( $translation );
 				}
 				return $str;
-			}
+			},
+			null,
+			$language
 		);
 	}
 
@@ -309,7 +304,7 @@ final class Frl_Translation_Service {
 			return get_permalink( $id ) ?: '#';
 		}
 
-		$cache_key = "post_{$id}_{$lang}";
+		$cache_key = "post_{$id}";
 
 		return frl_cache_remember(
 			'permalinks',
@@ -326,7 +321,9 @@ final class Frl_Translation_Service {
 
 				// Fallback: If no translation exists, return the permalink for the original ID.
 				return get_permalink( $id ) ?: '#';
-			}
+			},
+			null,
+			$lang
 		);
 	}
 
@@ -350,7 +347,7 @@ final class Frl_Translation_Service {
 			return is_wp_error( $link ) ? '#' : $link;
 		}
 
-		$cache_key = 'term_' . sanitize_key( $slug ) . "_{$taxonomy}_{$language}";
+		$cache_key = 'term_' . sanitize_key( $slug ) . "_{$taxonomy}";
 		return frl_cache_remember(
 			'permalinks',
 			$cache_key,
@@ -385,7 +382,9 @@ final class Frl_Translation_Service {
 
 				$link = get_term_link( $translated_term );
 				return is_wp_error( $link ) ? '#' : $link;
-			}
+			},
+			null,
+			$language
 		);
 	}
 

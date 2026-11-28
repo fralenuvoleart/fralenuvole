@@ -200,6 +200,21 @@ final class Frl_Rewriter_Path_Utils {
 	}
 
 	/**
+	 * Extract a leading active language prefix from URL path segments.
+	 *
+	 * @param array<int,string> $parts Path segments.
+	 * @return array{0: string, 1: array<int,string>} [ $lang, $remaining_parts ].
+	 */
+	public static function extract_language_from_path( array $parts ): array {
+		$lang            = frl_get_default_language();
+		$available_langs = self::get_active_languages_safe();
+		if ( isset( $parts[0] ) && in_array( $parts[0], $available_langs, true ) ) {
+			$lang = (string) array_shift( $parts );
+		}
+		return array( $lang, $parts );
+	}
+
+	/**
 	 * Escape value for regex pattern (common pattern across features)
 	 *
 	 * @param string $value Value to escape

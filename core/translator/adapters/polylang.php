@@ -17,11 +17,11 @@ class Frl_Polylang_Adapter implements Frl_Translation_Adapter_Interface {
 	public function get_current_language(): string {
 		if ( function_exists( 'pll_current_language' ) ) {
 			$lang = pll_current_language();
-			if ( ! empty( $lang ) ) {
+			if ( is_string( $lang ) && '' !== $lang ) {
 				return $lang;
 			}
 		}
-		return $this->get_default_language_internal();
+		return '';
 	}
 
 	public function get_default_language(): string {
@@ -140,7 +140,8 @@ class Frl_Polylang_Adapter implements Frl_Translation_Adapter_Interface {
 				$langs = $wpdb->get_col( "SELECT t.slug FROM {$wpdb->terms} t INNER JOIN {$wpdb->term_taxonomy} tt ON t.term_id = tt.term_id WHERE tt.taxonomy = 'language' AND CHAR_LENGTH(t.slug) = 2" );
 				return ! empty( $langs ) ? $langs : array( $this->get_default_language_internal() );
 			},
-			HOUR_IN_SECONDS
+			HOUR_IN_SECONDS,
+			$this->get_default_language_internal()
 		); // TTL bounds staleness; also invalidated by pll_*_language hooks
 	}
 

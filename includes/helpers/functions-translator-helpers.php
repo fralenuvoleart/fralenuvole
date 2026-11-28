@@ -131,8 +131,11 @@ function frl_multilingual_function_exists( string $function_name ): bool {
 /**
  * Get current language for the request or a specific object.
  *
- * @param int|null    $id   Optional object ID (post or term).
- * @param string      $type Object type ('post' or 'term'). Defaults to 'post'.
+ * Asks Polylang for the current request or object ID; never parses URIs
+ * (rewriter URI parsing uses Frl_Rewriter_Path_Utils::extract_language_from_path()).
+ *
+ * @param int|null $id   Optional object ID (post or term).
+ * @param string   $type Object type ('post' or 'term'). Defaults to 'post'.
  * @return string Language code (e.g., 'en', 'it').
  */
 function frl_get_language( ?int $id = null, string $type = 'post' ): string {

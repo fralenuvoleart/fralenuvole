@@ -67,31 +67,35 @@ function frl_is_object_cache_functional(): bool {
 
 /**
  * Get cached value
- * @param string $group Cache group
- * @param string $key Cache key
- * @param callable|null $callback Optional callback if value not found
- * @return mixed|null Cached value or null
+ *
+ * @param string        $group    Cache group.
+ * @param string        $key      Cache key.
+ * @param callable|null $callback Optional callback if value not found.
+ * @param string|null   $language Explicit language for language-scoped groups (null = current language).
+ * @return mixed|null Cached value or null.
  */
-function frl_cache_get( string $group, string $key, ?callable $callback = null ): mixed {
+function frl_cache_get( string $group, string $key, ?callable $callback = null, ?string $language = null ): mixed {
 	if ( ! frl_cache_is_loaded() ) {
 		return null;
 	}
-	return Frl_Cache_Manager::get( $group, $key, $callback );
+	return Frl_Cache_Manager::get( $group, $key, $callback, null, $language );
 }
 
 /**
  * Set cached value
- * @param string $group Cache group
- * @param string $key Cache key
- * @param mixed $value Value to cache
- * @param int|null $ttl Optional TTL in seconds
- * @return bool Success
+ *
+ * @param string      $group    Cache group.
+ * @param string      $key      Cache key.
+ * @param mixed       $value    Value to cache.
+ * @param int|null    $ttl      Optional TTL in seconds.
+ * @param string|null $language Explicit language for language-scoped groups (null = current language).
+ * @return bool Success.
  */
-function frl_cache_set( string $group, string $key, mixed $value, ?int $ttl = null ): bool {
+function frl_cache_set( string $group, string $key, mixed $value, ?int $ttl = null, ?string $language = null ): bool {
 	if ( ! frl_cache_is_loaded() ) {
 		return false;
 	}
-	return Frl_Cache_Manager::set( $group, $key, $value, $ttl );
+	return Frl_Cache_Manager::set( $group, $key, $value, $ttl, $language );
 }
 
 /**
@@ -110,18 +114,20 @@ function frl_cache_get_in_language( string $group, string $key, string $language
 
 /**
  * Remember and cache value
- * @param string $group Cache group
- * @param string $key Cache key
- * @param callable $callback Function to generate value
- * @param int|null $ttl Optional TTL in seconds
- * @return mixed|null Cached value
+ *
+ * @param string      $group    Cache group.
+ * @param string      $key      Cache key.
+ * @param callable    $callback Function to generate value.
+ * @param int|null    $ttl      Optional TTL in seconds.
+ * @param string|null $language Explicit language for language-scoped groups (null = current language).
+ * @return mixed|null Cached value.
  */
-function frl_cache_remember( string $group, string $key, callable $callback, ?int $ttl = null ): mixed {
+function frl_cache_remember( string $group, string $key, callable $callback, ?int $ttl = null, ?string $language = null ): mixed {
 	if ( ! frl_cache_is_loaded() ) {
 		return $callback();
 	}
 
-	return Frl_Cache_Manager::remember( $group, $key, $callback, $ttl );
+	return Frl_Cache_Manager::remember( $group, $key, $callback, $ttl, $language );
 }
 
 /**

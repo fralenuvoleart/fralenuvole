@@ -392,14 +392,8 @@ class Frl_Taxonomy_Base_Removal_Feature extends Frl_Rewriter_Feature_Base {
 		$path       = $pagination['path'];
 		$paged      = $pagination['paged'];
 
-		$parts = explode( '/', trim( $path, '/' ) );
-		$lang  = frl_get_default_language(); // Assume default lang
-
-		// Detect language code — no length restriction to support locales like pt-br, zh-tw.
-		$available_langs = Frl_Rewriter_Path_Utils::get_active_languages_safe();
-		if ( isset( $parts[0] ) && in_array( $parts[0], $available_langs, true ) ) {
-			$lang = array_shift( $parts );
-		}
+		$parts                = explode( '/', trim( $path, '/' ) );
+		list( $lang, $parts ) = Frl_Rewriter_Path_Utils::extract_language_from_path( $parts );
 
 		// Detect translated post base (e.g., 'news') - use consolidated config
 		$post_base_mappings = Frl_Rewriter_Path_Utils::get_post_base_mappings();
@@ -418,7 +412,7 @@ class Frl_Taxonomy_Base_Removal_Feature extends Frl_Rewriter_Feature_Base {
 
 		// Now find the term by the remaining slug
 		foreach ( $this->taxonomy_slugs as $taxonomy ) {
-			$term_id = frl_get_term_id_by_slug( $slug, $taxonomy );
+			$term_id = frl_get_term_id_by_slug( $slug, $taxonomy, $lang );
 			if ( $term_id ) {
 				// Use the same query var resolution logic as in rule generation.
 				$tax_obj   = get_taxonomy( $taxonomy );
@@ -446,9 +440,9 @@ class Frl_Taxonomy_Base_Removal_Feature extends Frl_Rewriter_Feature_Base {
 			$post_name = end( $segments );
 			if ( is_string( $post_name ) && '' !== $post_name ) {
 				$neg_key = ( '' !== $lang ? $lang : 'default' ) . '|' . $post_name;
-				if ( ! frl_slug_negative_get( 'tax_post_fallback', $neg_key ) ) {
-					$post_cache_key = 'rewriter_tax_post_fb_' . md5( $neg_key );
-					$post_id        = frl_cache_get( 'permalinks', $post_cache_key, null );
+				if ( ! frl_slug_negative_get( 'tax_post_fallback', $neg_key, $lang ) ) {
+					$post_cache_key = 'rewriter_tax_post_fb_' . md5( $post_name );
+					$post_id        = frl_cache_get( 'permalinks', $post_cache_key, null, $lang );
 					if ( null === $post_id ) {
 						$fb_args = array(
 							'name'           => $post_name,
@@ -463,9 +457,9 @@ class Frl_Taxonomy_Base_Removal_Feature extends Frl_Rewriter_Feature_Base {
 						$posts   = get_posts( $fb_args );
 						$post_id = ! empty( $posts ) ? (int) $posts[0] : 0;
 						if ( $post_id > 0 ) {
-							frl_cache_set( 'permalinks', $post_cache_key, $post_id );
+							frl_cache_set( 'permalinks', $post_cache_key, $post_id, null, $lang );
 						} else {
-							frl_slug_negative_mark( 'tax_post_fallback', $neg_key );
+							frl_slug_negative_mark( 'tax_post_fallback', $neg_key, $lang );
 						}
 					}
 					if ( $post_id > 0 ) {
@@ -511,10 +505,10 @@ class Frl_Taxonomy_Base_Removal_Feature extends Frl_Rewriter_Feature_Base {
 			return $query_vars;
 		}
 
-		// Remove language prefix if present
-		$langs = Frl_Rewriter_Path_Utils::get_active_languages_safe();
-		if ( in_array( $parts[0], $langs, true ) ) {
-			array_shift( $parts );
+		// Extract language prefix from path (prefer explicit query var when present).
+		list( $lang, $parts ) = Frl_Rewriter_Path_Utils::extract_language_from_path( $parts );
+		if ( ! empty( $query_vars['lang'] ) && is_string( $query_vars['lang'] ) ) {
+			$lang = $query_vars['lang'];
 		}
 
 		$static_base = $this->get_static_permalink_base();
@@ -549,12 +543,11 @@ class Frl_Taxonomy_Base_Removal_Feature extends Frl_Rewriter_Feature_Base {
 		// under the post base (e.g., /blog/slug). CPTs have their own base and are not relevant.
 		if ( ! empty( $query_vars['name'] ) ) {
 			$name = $query_vars['name'];
-			// 'rewriter' is not a language group, and get_posts() below is filtered
-			// by the current language, so the language must be part of the key.
+			// 'rewriter' is not a language group; scope key and query explicitly by URI/query-var $lang.
 			$post_exists = frl_cache_remember(
 				'rewriter',
-				'disambig_page_' . frl_get_language() . '_' . md5( $name ),
-				function () use ( $name ) {
+				'disambig_page_' . $lang . '_' . md5( $name ),
+				function () use ( $name, $lang ) {
 					$posts = get_posts(
 						array(
 							'name'           => $name,
@@ -562,6 +555,7 @@ class Frl_Taxonomy_Base_Removal_Feature extends Frl_Rewriter_Feature_Base {
 							'post_status'    => 'publish',
 							'posts_per_page' => 1,
 							'fields'         => 'ids',
+							'lang'           => $lang,
 						)
 					);
 					return ! empty( $posts );
@@ -574,7 +568,7 @@ class Frl_Taxonomy_Base_Removal_Feature extends Frl_Rewriter_Feature_Base {
 
 		// Map to taxonomy if slug matches
 		foreach ( $this->taxonomy_slugs as $taxonomy ) {
-			$term_id = frl_get_term_id_by_slug( $slug, $taxonomy );
+			$term_id = frl_get_term_id_by_slug( $slug, $taxonomy, $lang );
 			if ( $term_id ) {
 				$tax_obj   = get_taxonomy( $taxonomy );
 				$query_var = is_object( $tax_obj ) && ! empty( $tax_obj->query_var ) ? $tax_obj->query_var : $taxonomy;

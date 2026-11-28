@@ -341,7 +341,7 @@ $state['pages_by_path']['service|parent/child-doc'] = frl_test_post( 401, 'servi
 frl_test_same( 401, frl_get_cpt_id_by_slug( 'parent/child-doc', 'service', 'en' ), 'S2-2: ru negative-index miss does not poison en hierarchical CPT lookup' );
 frl_test_same(
 	401,
-	$state['cache'][ 'permalinks|cptslug2id_en_service_' . md5( 'parent/child-doc' ) ] ?? null,
+	$state['cache'][ 'permalinks|en|cptslug2id_service_' . md5( 'parent/child-doc' ) ] ?? null,
 	'S2-2: permalinks cache key includes explicit language prefix'
 );
 

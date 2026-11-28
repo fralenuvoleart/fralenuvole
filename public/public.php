@@ -274,25 +274,25 @@ function frl_get_processed_assets_from_option( string $option_name ): array {
  * @return string The processed HTML content.
  */
 function frl_get_html_option( string $option_name, ?string $php_enabled_option = null, ?string $cache_key = null ): string {
+	// Never cache eval'd PHP output in the 1-week html group: dynamic snippets (e.g. filemtime())
+	// must execute per request while the raw option stays cached in the options group.
+	if ( $php_enabled_option && frl_get_option( $php_enabled_option ) ) {
+		$html = frl_get_option( $option_name );
+		return $html ? frl_process_php_string( $html, $option_name ) : '';
+	}
+
 	$cache_key = $cache_key ?? $option_name;
 
 	$html_option = frl_cache_remember(
 		'html',
 		$cache_key,
-		function () use ( $option_name, $php_enabled_option ) {
+		function () use ( $option_name ) {
 			$html = frl_get_option( $option_name );
-			if ( ! $html ) {
-				return '';
-			}
-
-			if ( $php_enabled_option && frl_get_option( $php_enabled_option ) ) {
-				return frl_process_php_string( $html, $option_name );
-			}
-			return $html;
+			return $html ? (string) $html : '';
 		}
 	);
 
-	return $html_option;
+	return (string) $html_option;
 }
 
 /**

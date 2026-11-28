@@ -50,12 +50,12 @@ class Frl_Environment_Config {
 			return null;
 		}
 
-		$current_domain_for_lookup = preg_replace( '/^www\./', '', $raw_request_domain );
+		$current_domain_for_lookup = frl_normalize_host( $raw_request_domain );
 		$instance_partial_name     = null;
 		$matched_map_key           = null; // To store the actual key from FRL_ENV_MAP
 
 		foreach ( FRL_ENV_MAP as $domain_in_map => $const_name ) {
-			$map_domain_for_lookup = preg_replace( '/^www\./', '', $domain_in_map );
+			$map_domain_for_lookup = frl_normalize_host( (string) $domain_in_map );
 			if ( $current_domain_for_lookup === $map_domain_for_lookup ) {
 				$instance_partial_name = $const_name;
 				$matched_map_key       = $domain_in_map; // Store the matched key

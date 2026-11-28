@@ -295,13 +295,13 @@ class Frl_CPT_Base_Removal_Feature extends Frl_Rewriter_Feature_Base {
 		$context = 'multicpt';
 
 		// Known miss: no query, and no per-URL cache key created.
-		if ( frl_slug_negative_get( $context, $index_key ) ) {
+		if ( frl_slug_negative_get( $context, $index_key, $resolved_lang ) ) {
 			$multi_index[ $index_key ] = array();
 			return $multi_index[ $index_key ];
 		}
 
-		$cache_key = 'rewriter_cpt_multislug_' . md5( $index_key );
-		$cached    = frl_cache_get( 'permalinks', $cache_key, null );
+		$cache_key = 'rewriter_cpt_multislug_' . md5( $slug );
+		$cached    = frl_cache_get( 'permalinks', $cache_key, null, $resolved_lang );
 		if ( is_array( $cached ) ) {
 			$multi_index[ $index_key ] = $cached;
 			return $multi_index[ $index_key ];
@@ -329,9 +329,9 @@ class Frl_CPT_Base_Removal_Feature extends Frl_Rewriter_Feature_Base {
 		}
 
 		if ( $match ) {
-			frl_cache_set( 'permalinks', $cache_key, $match );
+			frl_cache_set( 'permalinks', $cache_key, $match, null, $resolved_lang );
 		} else {
-			frl_slug_negative_mark( $context, $index_key );
+			frl_slug_negative_mark( $context, $index_key, $resolved_lang );
 		}
 
 		$multi_index[ $index_key ] = $match;
@@ -376,11 +376,7 @@ class Frl_CPT_Base_Removal_Feature extends Frl_Rewriter_Feature_Base {
 
 		// Extract language prefix (matching resolve_request()) so flat-slug lookups
 		// query the URI's language instead of falling back to the default language.
-		$lang            = frl_get_default_language();
-		$available_langs = Frl_Rewriter_Path_Utils::get_active_languages_safe();
-		if ( count( $parts ) > 0 && in_array( $parts[0], $available_langs, true ) ) {
-			$lang = array_shift( $parts );
-		}
+		list( $lang, $parts ) = Frl_Rewriter_Path_Utils::extract_language_from_path( $parts );
 
 		if ( empty( $parts ) ) {
 			return false;
@@ -448,14 +444,8 @@ class Frl_CPT_Base_Removal_Feature extends Frl_Rewriter_Feature_Base {
 		if ( '' === $uri ) {
 			return array();
 		}
-		$parts = explode( '/', rtrim( $uri, '/' ) );
-		$lang  = frl_get_default_language(); // Assume default
-
-		// Check if the first segment is a language code - with validation
-		$available_langs = Frl_Rewriter_Path_Utils::get_active_languages_safe();
-		if ( ! empty( $parts ) && in_array( $parts[0], $available_langs, true ) ) {
-			$lang = array_shift( $parts );
-		}
+		$parts                = explode( '/', rtrim( $uri, '/' ) );
+		list( $lang, $parts ) = Frl_Rewriter_Path_Utils::extract_language_from_path( $parts );
 
 		$slug = implode( '/', $parts );
 		if ( '' === $slug ) {

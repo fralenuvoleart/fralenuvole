@@ -24,7 +24,10 @@ add_action( 'frl_flush_rewrite_rules', 'frl_flush_rewrite_rules', 10, 0 );
 add_action( 'frl_flush_pending_rewrite_rules', 'frl_maybe_flush_pending_rewrite_rules', 10, 0 );
 // Next admin/cron/CLI request flushes with rules built from the new settings.
 add_action( 'wp_loaded', 'frl_maybe_flush_pending_rewrite_rules', 20, 0 );
-add_action( 'admin_init', 'frl_auto_backup_on_upgrade', 5, 0 );
+add_action( 'admin_init', 'frl_run_upgrades', 5, 0 );
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	add_action( 'wp_loaded', 'frl_run_upgrades', 5, 0 );
+}
 
 /**
  * Handles plugin activation.
@@ -217,24 +220,64 @@ function frl_rename_plugin_option( $old_key, $new_key ): void {
 /**
 	* Automatically backs up plugin settings when a version upgrade is detected.
  *
- * Maintains a rolling history of the last 5 backups in the plugin's backup directory.
+/**
+ * Run upgrade migrations, backup, and version bump when plugin_version is older than FRL_VERSION.
+ *
+ * Compares the first 3 version segments (major.minor.patch) and guards concurrent runs
+ * with an atomic add_option() lock. Runs on admin_init and WP-CLI.
+ *
+ * @return bool True if upgrades ran, false if skipped or locked.
+ */
+function frl_run_upgrades(): bool {
+	$is_cli = defined( 'WP_CLI' ) && WP_CLI;
+	if ( ! $is_cli && ( ! function_exists( 'frl_has_access' ) || ! frl_has_access() ) ) {
+		return false;
+	}
+
+	$stored_version = frl_get_option( 'plugin_version' ) ?: '0.0.0';
+
+	// Compare only the first 3 segments (major.minor.patch); 4th segment (hotfix) skips upgrades.
+	$stored_core  = implode( '.', array_slice( explode( '.', (string) $stored_version ), 0, 3 ) );
+	$current_core = implode( '.', array_slice( explode( '.', FRL_VERSION ), 0, 3 ) );
+
+	if ( version_compare( $stored_core, $current_core, '>=' ) ) {
+		return false;
+	}
+
+	$lock_option = '_frl_upgrade_lock';
+	if ( ! add_option( $lock_option, time(), '', false ) ) {
+		$lock_time = (int) get_option( $lock_option, 0 );
+		if ( $lock_time > 0 && ( time() - $lock_time ) < 120 ) {
+			return false;
+		}
+		delete_option( $lock_option );
+		if ( ! add_option( $lock_option, time(), '', false ) ) {
+			return false;
+		}
+	}
+
+	try {
+		frl_auto_backup_on_upgrade();
+		frl_migrate_rewriter_option_names();
+		frl_seed_option_defaults();
+		frl_migrate_option_autoload();
+		frl_update_option( 'plugin_version', FRL_VERSION );
+	} finally {
+		delete_option( $lock_option );
+	}
+
+	return true;
+}
+
+/**
+ * Write a pre-upgrade JSON backup of plugin settings (rolling history of last 5 backups).
  *
  * @return void
  */
 function frl_auto_backup_on_upgrade(): void {
 	// Deliberate: pre-upgrade backup is unfiltered so it stays restorable. No redaction.
-	if ( ! function_exists( 'frl_has_access' ) || ! frl_has_access() ) {
-		return;
-	}
-
-	$stored_version = frl_get_option( 'plugin_version' ) ?: '0.0.0';
-
-	// Compare only the first 3 segments (major.minor.patch).
-	// A 4th segment (hotfix) should not trigger upgrade routines.
-	$stored_core  = implode( '.', array_slice( explode( '.', $stored_version ), 0, 3 ) );
-	$current_core = implode( '.', array_slice( explode( '.', FRL_VERSION ), 0, 3 ) );
-
-	if ( version_compare( $stored_core, $current_core, '>=' ) ) {
+	$is_cli = defined( 'WP_CLI' ) && WP_CLI;
+	if ( ! $is_cli && ( ! function_exists( 'frl_has_access' ) || ! frl_has_access() ) ) {
 		return;
 	}
 
@@ -308,8 +351,6 @@ function frl_auto_backup_on_upgrade(): void {
 			}
 		}
 	}
-
-	frl_update_option( 'plugin_version', FRL_VERSION );
 }
 
 /**

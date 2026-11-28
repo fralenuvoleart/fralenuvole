@@ -128,7 +128,14 @@ class Frl_Environment_Manager {
 	 * @return array|null Results array if enforcement ran, null if skipped.
 	 */
 	public static function enforce_environment_settings( $force = false ) {
-		// Restrict environment enforcement to admins only (or migrate mode via updated frl_has_access)
+		$is_migrate = defined( 'FRL_MODE' ) && FRL_MODE === 'migrate';
+
+		// Skip anonymous requests before frl_has_access() to avoid a uid-0 persistent cap lookup.
+		if ( ! $is_migrate && ( ! function_exists( 'is_user_logged_in' ) || ! is_user_logged_in() ) ) {
+			return null;
+		}
+
+		// Restrict environment enforcement to admins only (or migrate mode via frl_has_access).
 		if ( ! frl_has_access() ) {
 			return null;
 		}
@@ -209,9 +216,8 @@ class Frl_Environment_Manager {
 			// Check if environment state has changed before throttling
 			$state_changed = self::check_environment_state();
 
-			// Admin and migrate-mode users: 60s throttle. Others: 300s.
-			$is_migrate       = defined( 'FRL_MODE' ) && FRL_MODE === 'migrate';
-			$throttle_seconds = ( $force || $is_migrate ) ? 0 : ( frl_has_access() ? 60 : 300 );
+			// Admin throttle: 60s (0s when forced or in migrate mode).
+			$throttle_seconds = ( $force || $is_migrate ) ? 0 : 60;
 
 			// Apply throttle only when not forced AND no state change
 			if ( ! $force && ! $is_migrate && ! $state_changed && $throttle_seconds > 0 && $last_check_timestamp && ( time() - $last_check_timestamp < $throttle_seconds ) ) {
@@ -223,7 +229,7 @@ class Frl_Environment_Manager {
 				frl_cache_set( self::CACHE_GROUP, self::CACHE_KEY_LAST_CHECK, time() );
 			}
 
-			// Apply settings if state changed or force is true
+			// INTENTIONAL BY DESIGN: ?frlmode=migrate runs unauthenticated, skips throttle, and enforces unconditionally as a recovery switch.
 			if ( $state_changed || $force || $is_migrate ) {
 				// Prepare context and results for a single synthetic log at the end
 				$origin_host  = isset( $_SERVER['HTTP_HOST'] ) ? $_SERVER['HTTP_HOST'] : '';

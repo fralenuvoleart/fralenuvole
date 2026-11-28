@@ -314,7 +314,7 @@ function frl_wsf_translate_html_tokens( string $content, string $lang ): string 
 		return $stripped ?? $content;
 	}
 
-	$cache_key = 'wsf_email_tokens_' . md5( $content ) . '_' . $lang . '_' . frl_get_translation_version();
+	$cache_key = 'wsf_email_tokens_' . md5( $content ) . '_' . frl_get_translation_version();
 
 	$resolved = frl_cache_remember(
 		'translations',
@@ -348,7 +348,8 @@ function frl_wsf_translate_html_tokens( string $content, string $lang ): string 
 				$content
 			);
 		},
-		DAY_IN_SECONDS
+		DAY_IN_SECONDS,
+		$lang
 	);
 
 	// Fall back to the original body if PCRE failed (null), never emit an empty email.

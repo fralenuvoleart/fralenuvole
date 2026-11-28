@@ -283,20 +283,21 @@ class Frl_Cache_Manager {
 	}
 
 	/**
-		* Set a value in cache (runtime and persistent).
+	 * Set a value in cache (runtime and persistent).
 	 *
-	 * @param string $group Cache group name.
-	 * @param string|array $key Cache key.
-	 * @param mixed $value Value to cache.
-	 * @param int|null $ttl Time to live in seconds (uses group default if null).
+	 * @param string       $group    Cache group name.
+	 * @param string|array $key      Cache key.
+	 * @param mixed        $value    Value to cache.
+	 * @param int|null     $ttl      Time to live in seconds (uses group default if null).
+	 * @param string|null  $language Explicit language for language-scoped groups (null = current language).
 	 * @return bool True on success.
 	 */
-	public static function set( $group, $key, $value, $ttl = null ) {
+	public static function set( $group, $key, $value, $ttl = null, ?string $language = null ) {
 		if ( self::should_bypass() ) {
 			return true;
 		}
 
-		$cache_key = self::generate_key( $group, $key );
+		$cache_key = self::generate_key( $group, $key, $language );
 
 		// Sanitize lazily (only on failure) — identical output, no wasted work
 		// on the common case where $value already serializes fine.
@@ -378,14 +379,15 @@ class Frl_Cache_Manager {
 	/**
 	 * Get a value from cache, optionally generating it via callback.
 	 *
-	 * @param string $group Cache group name.
-	 * @param string|array $key Cache key.
+	 * @param string        $group    Cache group name.
+	 * @param string|array  $key      Cache key.
 	 * @param callable|null $callback Callback to generate value if not found.
-	 * @param int|null $ttl Time to live in seconds (uses group default if null).
+	 * @param int|null      $ttl      Time to live in seconds (uses group default if null).
+	 * @param string|null   $language Explicit language for language-scoped groups (null = current language).
 	 * @return mixed|null Cached value, callback result, or null.
 	 */
-	public static function get( $group, $key, $callback = null, $ttl = null ) {
-		$cache_key = self::generate_key( $group, $key );
+	public static function get( $group, $key, $callback = null, $ttl = null, ?string $language = null ) {
+		$cache_key = self::generate_key( $group, $key, $language );
 
 		// Early bypass check
 		if ( self::should_bypass() ) {
@@ -408,7 +410,7 @@ class Frl_Cache_Manager {
 		}
 
 		// Store via self::set() so closure sanitization & serialization rules match set()/remember().
-		self::set( $group, $key, $data, $ttl );
+		self::set( $group, $key, $data, $ttl, $language );
 
 		return $data;
 	}
@@ -432,13 +434,14 @@ class Frl_Cache_Manager {
 	/**
 	 * Remember a value in cache with callback generation and locking.
 	 *
-	 * @param string $group Cache group name.
-	 * @param string|array $key Cache key.
-	 * @param callable $callback Callback to generate value if not found.
-	 * @param int|null $ttl Time to live in seconds (uses group default if null).
+	 * @param string       $group    Cache group name.
+	 * @param string|array $key      Cache key.
+	 * @param callable     $callback Callback to generate value if not found.
+	 * @param int|null     $ttl      Time to live in seconds (uses group default if null).
+	 * @param string|null  $language Explicit language for language-scoped groups (null = current language).
 	 * @return mixed|null Cached/generated value, or null if callback not callable.
 	 */
-	public static function remember( $group, $key, $callback, $ttl = null ) {
+	public static function remember( $group, $key, $callback, $ttl = null, ?string $language = null ) {
 		// Early bypass check
 		if ( self::should_bypass() ) {
 			return is_callable( $callback ) ? $callback() : null;
@@ -447,7 +450,7 @@ class Frl_Cache_Manager {
 		// Check cache first. Uses the shared lookup helper directly (rather than self::get())
 		// since should_bypass() was already confirmed false above — avoids re-evaluating it
 		// a second time on every remember() call, which is the hottest cache entry point.
-		$cache_key = self::generate_key( $group, $key );
+		$cache_key = self::generate_key( $group, $key, $language );
 		$value     = self::get_cached_value( $group, $key, $cache_key );
 		if ( $value !== null ) {
 			return $value;
@@ -461,7 +464,7 @@ class Frl_Cache_Manager {
 		// corrupt data. This is the accepted tradeoff for every backend.
 		$value = $callback();
 		if ( $value !== null ) {
-			self::set( $group, $key, $value, $ttl );
+			self::set( $group, $key, $value, $ttl, $language );
 		}
 		return $value;
 	}

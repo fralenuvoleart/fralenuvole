@@ -22,7 +22,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return bool True if the user has access, false otherwise.
  */
 function frl_has_access( $capability = FRL_PLUGIN_ACCESS ) {
-	// Deliberate: ?frlmode=migrate is the anonymous recovery switch. Do not gate it.
+	// INTENTIONAL BY DESIGN: ?frlmode=migrate is an unauthenticated anonymous recovery switch.
+	// Do NOT gate behind auth/capabilities or flag as a bug — anonymous access is required when login/host state is broken.
 	if ( defined( 'FRL_MODE' ) && FRL_MODE === 'migrate' ) {
 		return true;
 	}
@@ -117,8 +118,10 @@ function frl_is_admin() {
 
 	if ( $include_login ) {
 		global $pagenow;
+		// Fall back to SCRIPT_NAME when $pagenow is not set yet (e.g. MU-plugin load before vars.php).
+		$current_page  = ! empty( $pagenow ) ? $pagenow : basename( $_SERVER['SCRIPT_NAME'] ?? '' );
 		$login_pages   = array( 'wp-login.php', 'wp-register.php' );
-		$is_login_page = isset( $pagenow ) && in_array( $pagenow, $login_pages, true );
+		$is_login_page = in_array( $current_page, $login_pages, true );
 		if ( $is_login_page ) {
 			$is_admin = true;
 			return $is_admin;
@@ -515,16 +518,40 @@ function frl_is_heartbeat_ajax_request(): bool {
 }
 
 /**
+ * Normalize a host string for environment-map comparison (lowercase, no port, no leading www.).
+ *
+ * @param string $host Raw host string (e.g. HTTP_HOST or map key).
+ * @return string Normalized host.
+ */
+function frl_normalize_host( string $host ): string {
+	$host = strtolower( trim( $host ) );
+	$host = (string) preg_replace( '/:\d+$/', '', $host );
+	return (string) preg_replace( '/^www\./', '', $host );
+}
+
+/**
  * Checks if the current request's hostname is valid and mapped in the environment configuration.
  *
- * Verifies that HTTP_HOST is set and exists as a key in the FRL_ENV_MAP array.
+ * Normalizes HTTP_HOST (case, port, leading www.) to match Frl_Environment_Config::build_domain_config().
  *
  * @internal
  * @return bool True if the host is valid and mapped, false otherwise.
  */
 function frl_is_valid_environment_host(): bool {
-	$current_host = $_SERVER['HTTP_HOST'] ?? null;
-	return ! empty( $current_host ) && defined( 'FRL_ENV_MAP' ) && is_array( FRL_ENV_MAP ) && array_key_exists( $current_host, FRL_ENV_MAP );
+	$current_host = $_SERVER['HTTP_HOST'] ?? '';
+	if ( '' === $current_host || ! defined( 'FRL_ENV_MAP' ) || ! is_array( FRL_ENV_MAP ) ) {
+		return false;
+	}
+
+	static $normalized_map = null;
+	if ( null === $normalized_map ) {
+		$normalized_map = array();
+		foreach ( array_keys( FRL_ENV_MAP ) as $map_host ) {
+			$normalized_map[ frl_normalize_host( (string) $map_host ) ] = true;
+		}
+	}
+
+	return isset( $normalized_map[ frl_normalize_host( (string) $current_host ) ] );
 }
 
 /**

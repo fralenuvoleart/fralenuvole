@@ -22,16 +22,16 @@ function frl_slug_negative_bucket( string $context, string $key ): string {
 }
 
 /** Whether a slug is already known to be missing. */
-function frl_slug_negative_get( string $context, string $key ): bool {
-	$map = frl_cache_get( 'permalinks', frl_slug_negative_bucket( $context, $key ) );
+function frl_slug_negative_get( string $context, string $key, ?string $lang = null ): bool {
+	$map = frl_cache_get( 'permalinks', frl_slug_negative_bucket( $context, $key ), null, $lang );
 
 	return is_array( $map ) && isset( $map[ $key ] ) && ( time() - (int) $map[ $key ] ) < HOUR_IN_SECONDS;
 }
 
 /** Record a slug as missing. 8 shards x 128 entries; each entry expires after 1h. */
-function frl_slug_negative_mark( string $context, string $key ): void {
+function frl_slug_negative_mark( string $context, string $key, ?string $lang = null ): void {
 	$bucket = frl_slug_negative_bucket( $context, $key );
-	$map    = frl_cache_get( 'permalinks', $bucket );
+	$map    = frl_cache_get( 'permalinks', $bucket, null, $lang );
 	if ( ! is_array( $map ) ) {
 		$map = array();
 	}
@@ -45,7 +45,7 @@ function frl_slug_negative_mark( string $context, string $key ): void {
 		$map = array_slice( $map, -128, null, true );
 	}
 
-	frl_cache_set( 'permalinks', $bucket, $map, HOUR_IN_SECONDS );
+	frl_cache_set( 'permalinks', $bucket, $map, HOUR_IN_SECONDS, $lang );
 }
 
 /**
@@ -66,12 +66,12 @@ function frl_get_post_id_by_slug( $slug, ?string $lang = null ) {
 	$index_key = $lang . '|' . $slug;
 
 	// Known miss: no query, no per-URL key.
-	if ( frl_slug_negative_get( $context, $index_key ) ) {
+	if ( frl_slug_negative_get( $context, $index_key, $lang ) ) {
 		return 0;
 	}
 
-	$cache_key = 'postslug2id_' . sanitize_key( $lang ) . '_' . md5( $slug );
-	$cached    = frl_cache_get( 'permalinks', $cache_key );
+	$cache_key = 'postslug2id_' . md5( $slug );
+	$cached    = frl_cache_get( 'permalinks', $cache_key, null, $lang );
 
 	// Only positive hits are cached per slug; misses go to the bounded index.
 	if ( null !== $cached ) {
@@ -113,11 +113,11 @@ function frl_get_post_id_by_slug( $slug, ?string $lang = null ) {
 
 	if ( ! empty( $posts ) ) {
 		$post_id = (int) $posts[0]->ID;
-		frl_cache_set( 'permalinks', $cache_key, $post_id );
+		frl_cache_set( 'permalinks', $cache_key, $post_id, null, $lang );
 		return $post_id;
 	}
 
-	frl_slug_negative_mark( $context, $index_key );
+	frl_slug_negative_mark( $context, $index_key, $lang );
 
 	return 0;
 }
@@ -125,26 +125,28 @@ function frl_get_post_id_by_slug( $slug, ?string $lang = null ) {
 /**
  * Get a term ID from a slug or parent/child path.
  *
- * @param string $slug     Term slug or path.
- * @param string $taxonomy Taxonomy name.
+ * @param string      $slug     Term slug or path.
+ * @param string      $taxonomy Taxonomy name.
+ * @param string|null $lang     Optional language override.
  * @return int Term ID, or 0 when not found.
  */
-function frl_get_term_id_by_slug( $slug, $taxonomy = 'category' ) {
+function frl_get_term_id_by_slug( $slug, $taxonomy = 'category', ?string $lang = null ) {
 	if ( empty( $slug ) ) {
 		return 0;
 	}
 
+	$lang      = ( null !== $lang && '' !== $lang ) ? $lang : frl_get_language();
 	$context   = 'term_' . $taxonomy;
-	$index_key = frl_get_language() . '|' . $slug;
+	$index_key = $lang . '|' . $slug;
 
 	// Known miss: no query, no per-URL key.
-	if ( frl_slug_negative_get( $context, $index_key ) ) {
+	if ( frl_slug_negative_get( $context, $index_key, $lang ) ) {
 		return 0;
 	}
 
 	// md5: sanitize_key() strips '/', so 'a/b' and 'ab' would share a key.
 	$cache_key = 'termslug2id_' . sanitize_key( $taxonomy ) . '_' . md5( $slug );
-	$cached    = frl_cache_get( 'permalinks', $cache_key );
+	$cached    = frl_cache_get( 'permalinks', $cache_key, null, $lang );
 	if ( null !== $cached ) {
 		return (int) $cached;
 	}
@@ -152,11 +154,11 @@ function frl_get_term_id_by_slug( $slug, $taxonomy = 'category' ) {
 	$term = frl_find_term_by_path( (string) $slug, $taxonomy );
 	if ( $term ) {
 		$term_id = (int) $term->term_id;
-		frl_cache_set( 'permalinks', $cache_key, $term_id );
+		frl_cache_set( 'permalinks', $cache_key, $term_id, null, $lang );
 		return $term_id;
 	}
 
-	frl_slug_negative_mark( $context, $index_key );
+	frl_slug_negative_mark( $context, $index_key, $lang );
 
 	return 0;
 }
@@ -230,12 +232,12 @@ function frl_get_cpt_id_by_slug( $slug, $cpt, ?string $lang = null ) {
 	$index_key = $lang . '|' . $slug;
 
 	// Known miss: no query, no per-URL key.
-	if ( frl_slug_negative_get( $context, $index_key ) ) {
+	if ( frl_slug_negative_get( $context, $index_key, $lang ) ) {
 		return 0;
 	}
 
-	$cache_key = 'cptslug2id_' . sanitize_key( $lang ) . '_' . sanitize_key( $cpt ) . '_' . md5( $slug );
-	$cached    = frl_cache_get( 'permalinks', $cache_key );
+	$cache_key = 'cptslug2id_' . sanitize_key( $cpt ) . '_' . md5( $slug );
+	$cached    = frl_cache_get( 'permalinks', $cache_key, null, $lang );
 
 	// Only positive hits are cached per slug; misses go to the bounded index.
 	if ( null !== $cached ) {
@@ -258,11 +260,11 @@ function frl_get_cpt_id_by_slug( $slug, $cpt, ?string $lang = null ) {
 
 	if ( ! empty( $posts ) ) {
 		$post_id = (int) $posts[0]->ID;
-		frl_cache_set( 'permalinks', $cache_key, $post_id );
+		frl_cache_set( 'permalinks', $cache_key, $post_id, null, $lang );
 		return $post_id;
 	}
 
-	frl_slug_negative_mark( $context, $index_key );
+	frl_slug_negative_mark( $context, $index_key, $lang );
 
 	return 0;
 }

@@ -404,4 +404,65 @@ frl_test_same(
 	'SLICE5-2: frl_acf_render_template() falls back to get_field() when get_field_object() returns false'
 );
 
+// 26. H6 + explicit $language cache scoping + rewriter path language extraction.
+frl_test_same(
+	'',
+	$pll_adapter->get_current_language(),
+	'H6: Frl_Polylang_Adapter::get_current_language() returns empty string when Polylang has not resolved language'
+);
+$ts_src = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'core/translator/class-translation-service.php' );
+frl_test_ok(
+	str_contains( $ts_src, "did_action( 'pll_language_defined' )" ),
+	'H6: Frl_Translation_Service::get_language() only memoizes after pll_language_defined'
+);
+frl_cache_set( 'translations', 'lang_scope_key', 'val_en', null, 'en' );
+frl_cache_set( 'translations', 'lang_scope_key', 'val_ru', null, 'ru' );
+frl_test_same( 'val_en', frl_cache_get( 'translations', 'lang_scope_key', null, 'en' ), 'Cache API: explicit $language isolates en key' );
+frl_test_same( 'val_ru', frl_cache_get( 'translations', 'lang_scope_key', null, 'ru' ), 'Cache API: explicit $language isolates ru key' );
+$slug_helpers_src = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'includes/helpers/functions-slug-helpers.php' );
+frl_test_ok(
+	str_contains( $slug_helpers_src, "function frl_get_term_id_by_slug( \$slug, \$taxonomy = 'category', ?string \$lang = null )" ),
+	'Rewriter: frl_get_term_id_by_slug() accepts explicit ?string $lang'
+);
+
+// 27. H1 + M6: upgrade runner runs migrations on version bump; missing option read does not write DB.
+$lifecycle_src = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'includes/plugin-lifecycle.php' );
+frl_test_ok(
+	str_contains( $lifecycle_src, "add_action( 'admin_init', 'frl_run_upgrades', 5, 0 );" ) &&
+	str_contains( $lifecycle_src, 'frl_migrate_rewriter_option_names();' ) &&
+	str_contains( $lifecycle_src, '_frl_upgrade_lock' ),
+	'H1: frl_run_upgrades() is hooked on admin_init with atomic lock and runs migrations'
+);
+$options_src = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'includes/helpers/functions-options.php' );
+frl_test_ok(
+	str_contains( $options_src, 'function frl_resolve_missing_option_default(' ) &&
+	! str_contains( $options_src, 'frl_set_missing_option_default(' ),
+	'M6: missing option read returns in-memory default without DB write'
+);
+
+// 28. H5: PHP-enabled HTML options bypass the 1-week html cache and execute per request.
+$public_src  = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'public/public.php' );
+$html_fn_pos = strpos( $public_src, 'function frl_get_html_option(' );
+$html_fn_src = false !== $html_fn_pos ? substr( $public_src, $html_fn_pos, 700 ) : '';
+$php_pos     = strpos( $html_fn_src, 'frl_process_php_string(' );
+$cache_pos   = strpos( $html_fn_src, 'frl_cache_remember(' );
+frl_test_ok(
+	false !== $php_pos && false !== $cache_pos && $php_pos < $cache_pos,
+	'H5: frl_get_html_option() evaluates PHP-enabled HTML before frl_cache_remember(html)'
+);
+
+// 29. M1, M2, M3: anonymous EM skip, normalized host matching, SCRIPT_NAME login fallback.
+$em_src = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'core/environment/class-environment-manager.php' );
+frl_test_ok(
+	str_contains( $em_src, '! is_user_logged_in()' ) &&
+	! str_contains( $em_src, '? 60 : 300' ),
+	'M1: enforce_environment_settings() skips anonymous requests before frl_has_access() and drops dead 300s branch'
+);
+$ac_src = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'includes/helpers/functions-access-control.php' );
+frl_test_ok(
+	str_contains( $ac_src, 'function frl_normalize_host(' ) &&
+	str_contains( $ac_src, "basename( \$_SERVER['SCRIPT_NAME'] ?? '' )" ),
+	'M2 & M3: host check normalizes HTTP_HOST and frl_is_admin() falls back to SCRIPT_NAME before $pagenow'
+);
+
 frl_test_done();

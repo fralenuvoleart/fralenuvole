@@ -837,14 +837,15 @@ function frl_test_cache_key( string $group, $key, string $lang = '' ): string {
 /**
  * Remember a value in the stub cache.
  *
- * @param string   $group    Group.
- * @param mixed    $key      Key.
- * @param callable $callback Builder.
- * @param int|null $ttl      TTL.
+ * @param string      $group    Group.
+ * @param mixed       $key      Key.
+ * @param callable    $callback Builder.
+ * @param int|null    $ttl      TTL.
+ * @param string|null $language Optional explicit language.
  * @return mixed
  */
-function frl_cache_remember( $group, $key, $callback, $ttl = null ) {
-	$cache_key = frl_test_cache_key( $group, $key );
+function frl_cache_remember( $group, $key, $callback, $ttl = null, $language = null ) {
+	$cache_key = frl_test_cache_key( $group, $key, (string) ( $language ?? '' ) );
 	if ( array_key_exists( $cache_key, $GLOBALS['frl_test']['cache'] ) ) {
 		return $GLOBALS['frl_test']['cache'][ $cache_key ];
 	}
@@ -862,23 +863,25 @@ function frl_cache_remember( $group, $key, $callback, $ttl = null ) {
  * @param string        $group    Group.
  * @param mixed         $key      Key.
  * @param callable|null $callback Unused.
+ * @param string|null   $language Optional explicit language.
  * @return mixed|null
  */
-function frl_cache_get( $group, $key, $callback = null ) {
-	return $GLOBALS['frl_test']['cache'][ frl_test_cache_key( $group, $key ) ] ?? null;
+function frl_cache_get( $group, $key, $callback = null, $language = null ) {
+	return $GLOBALS['frl_test']['cache'][ frl_test_cache_key( $group, $key, (string) ( $language ?? '' ) ) ] ?? null;
 }
 
 /**
  * Write a value to the stub cache.
  *
- * @param string   $group Group.
- * @param mixed    $key   Key.
- * @param mixed    $value Value.
- * @param int|null $ttl   TTL.
+ * @param string      $group    Group.
+ * @param mixed       $key      Key.
+ * @param mixed       $value    Value.
+ * @param int|null    $ttl      TTL.
+ * @param string|null $language Optional explicit language.
  * @return bool
  */
-function frl_cache_set( $group, $key, $value, $ttl = null ) {
-	$GLOBALS['frl_test']['cache'][ frl_test_cache_key( $group, $key ) ] = $value;
+function frl_cache_set( $group, $key, $value, $ttl = null, $language = null ) {
+	$GLOBALS['frl_test']['cache'][ frl_test_cache_key( $group, $key, (string) ( $language ?? '' ) ) ] = $value;
 	return true;
 }
 

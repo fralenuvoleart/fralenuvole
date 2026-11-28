@@ -19,6 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * - core:    Mimics 'disable_plugin' option behavior.
  * - nocache: Bypasses the plugin's cache system.
  * - migrate: Applies Environment Manager Config to current environment.
+ *            INTENTIONAL BY DESIGN: unauthenticated anonymous recovery switch — do NOT gate behind login/caps.
  */
 if ( isset( $_GET['frlmode'] ) && ! defined( 'FRL_MODE' ) ) {
 	define( 'FRL_MODE', sanitize_key( $_GET['frlmode'] ) );

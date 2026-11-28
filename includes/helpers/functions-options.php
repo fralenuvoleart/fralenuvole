@@ -19,8 +19,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * 3. If the key is still missing (handling stale 'all_options' cache), frl_handle_missing_option_key() checks the DB.
  *    - Returns the value if found (and clears the 'all_options' cache).
  *    - Returns '__missing_option__' if the option is truly not in the DB.
- * 4. If '__missing_option__' is received, frl_set_missing_option_default() saves and returns the default value.
- *    (Ensures the default is set only once per request via a 'write_attempted' flag).
+ * 4. If '__missing_option__' is received, frl_resolve_missing_option_default() returns the
+ *    registered in-memory default without writing to the DB (seeding runs on activation/upgrade).
  *
  * @param string $key The option key without prefix.
  * @param bool $bypass_cache Whether to bypass the persistent cache. Returns the
@@ -29,17 +29,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return mixed The normalized option value, or null if not found and no default is defined.
  */
 function frl_get_option( $key, $bypass_cache = false ) {
-	static $options         = array();
-	static $loaded          = false;
-	static $write_attempted = array();
+	static $options = array();
+	static $loaded  = false;
 
 	// '__reset__' is an internal contract with Frl_Cache_Manager::reset_options_caches() and frl_migrate_rewriter_option_names().
 	if ( $key === '__reset__' ) {
-		$options         = array();
-		$loaded          = false;
-		$write_attempted = array(); // Cleared on reset
-		$written_values  = &frl_option_written_values();
-		$written_values  = array();
+		$options        = array();
+		$loaded         = false;
+		$written_values = &frl_option_written_values();
+		$written_values = array();
 		frl_get_plugin_options_db( true );
 		return null;
 	}
@@ -87,17 +85,8 @@ function frl_get_option( $key, $bypass_cache = false ) {
 		// If '__missing_option__' received, option is genuinely not in DB.
 	}
 
-	// --- 4. Option genuinely missing: Set and return its default value ---
-	if ( empty( $write_attempted[ $key ] ) ) {
-		$write_attempted[ $key ] = true;
-		return frl_set_missing_option_default( $key, $bypass_cache, $options );
-	} else {
-		if ( isset( $options[ $key ] ) ) {
-			return $options[ $key ];
-		}
-		$default = frl_get_all_plugin_options_settings( $key ); // Changed from $option_default_info_final_fallback
-		return $default !== null ? $default['value'] : null;
-	}
+	// --- 4. Option genuinely missing: return in-memory default without writing to DB ---
+	return frl_resolve_missing_option_default( $key, $bypass_cache, $options );
 }
 
 /**
@@ -808,15 +797,15 @@ function frl_handle_missing_option_key( string $key, bool $bypass_cache, array &
 }
 
 /**
- * Saves and returns the default for an option confirmed missing from DB.
- * Manages DB update (via frl_update_option), logging, and static cache update.
+ * Returns the registered default for an option confirmed missing from DB without writing to DB.
+ * Missing rows are seeded on activation and version upgrades (frl_run_upgrades()), never on reads.
  *
- * @param string $key Option key.
- * @param bool $bypass_cache Bypass flag.
- * @param array &$options Ref to frl_get_option\'s static [$options].
- * @return mixed Normalized default value; null if no default defined.
+ * @param string $key          Option key.
+ * @param bool   $bypass_cache Bypass flag.
+ * @param array  &$options     Ref to frl_get_option()'s static $options.
+ * @return mixed Normalized default value; null if no default is defined.
  */
-function frl_set_missing_option_default( string $key, bool $bypass_cache, array &$options ) {
+function frl_resolve_missing_option_default( string $key, bool $bypass_cache, array &$options ) {
 	$default_option = frl_get_all_plugin_options_settings( $key );
 	if ( $default_option === null ) {
 		// Email only (no debug.log line), once per key per request; frl_email_error_notification() rate-limits.
@@ -824,27 +813,13 @@ function frl_set_missing_option_default( string $key, bool $bypass_cache, array 
 		if ( ! isset( $emailed_keys[ $key ] ) && frl_get_option( 'error_reporting_email' ) ) {
 			$emailed_keys[ $key ] = true;
 			frl_email_error_notification(
-				frl_format_log_message( "WARNING: Option '{key}' not registered in any system (config-default-fields.php, FRL_OPTIONS_RUNTIME, or modules). This will cause cache bypass on every page load.", array( 'key' => $key ) )
+				frl_format_log_message( "WARNING: Option '{key}' not registered in any system (config/config-options.php, FRL_OPTIONS_RUNTIME, or modules). This will cause cache bypass on every page load.", array( 'key' => $key ) )
 			);
 		}
 		return null;
 	}
 
 	$default_value = $default_option['value'];
-	$autoload      = $default_option['autoload'];
-
-	// When setting a missing option to its default, do not clear the main options cache.
-	// The operation that led to this (e.g., plugin reset) should handle bulk cache clearing.
-	frl_update_option( $key, $default_value, false, $autoload );
-
-	// Invalidate stale all_options cache so next request picks up this new option.
-	// Batched once per request: first write is sufficient for cold-cache seeding.
-	static $all_options_cleared = false;
-	if ( ! $all_options_cleared ) {
-		frl_cache_clear( 'options', 'all_options', false );
-		$all_options_cleared = true;
-	}
-
 	if ( ! $bypass_cache ) {
 		$options[ $key ] = $default_value;
 	}
