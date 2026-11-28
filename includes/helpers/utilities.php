@@ -55,30 +55,28 @@ function frl_minify_css( $css ) {
  * @return array Associative array of asset handles and their modification times.
  */
 function frl_get_assets_versions( $assets, $key = 'general', $group = 'versions', $log_errors = true ) {
-	$versions = frl_cache_remember(
-		$group,
-		$key,
-		function () use ( $assets, $key, $log_errors ) {
-			$versions_array = array();
-			foreach ( $assets as $handle => $path ) {
-				// Determine if path is absolute or relative.
-				$is_absolute = str_starts_with( $path, '/' );
-				$full_path   = $is_absolute ? $path : FRL_DIR_PATH . $path;
+	// Per-request stat() memo only: local stat() is faster than a persistent Redis/transient lookup
+	// and avoids up to 1 h cache-busting lag after deploys or key collisions across callers.
+	static $stat_cache = array();
+	$versions_array    = array();
 
-				// One stat() call returns size + mtime (vs. file_exists + filesize + filemtime).
-				$stat = @stat( $full_path );
-				if ( false !== $stat ) {
-					if ( $stat['size'] > 0 ) {
-						$versions_array[ $handle ] = $stat['mtime'];
-					}
-				} elseif ( $log_errors ) {
-					frl_log( "Asset file does not exist: {$path} (for assets key: {$key})" );
-				}
-			}
-			return $versions_array;
+	foreach ( $assets as $handle => $path ) {
+		$is_absolute = str_starts_with( $path, '/' );
+		$full_path   = $is_absolute ? $path : FRL_DIR_PATH . $path;
+
+		if ( ! array_key_exists( $full_path, $stat_cache ) ) {
+			$stat                     = @stat( $full_path );
+			$stat_cache[ $full_path ] = ( false !== $stat && $stat['size'] > 0 ) ? $stat['mtime'] : false;
 		}
-	);
-	return $versions;
+
+		if ( false !== $stat_cache[ $full_path ] ) {
+			$versions_array[ $handle ] = $stat_cache[ $full_path ];
+		} elseif ( $log_errors ) {
+			frl_log( "Asset file does not exist: {$path} (for assets key: {$key})" );
+		}
+	}
+
+	return $versions_array;
 }
 
 /**

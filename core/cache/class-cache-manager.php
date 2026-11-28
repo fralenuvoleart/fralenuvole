@@ -750,74 +750,29 @@ class Frl_Cache_Manager {
 	}
 
 	/**
-	 * Execute a callback while preserving the current user's authentication state.
-	 *
-	 * Some cache operations (particularly those that touch the object cache or
-	 * options table) can interfere with WordPress's auth cookie validation.
-	 * This wrapper snapshots the auth state before the operation and restores
-	 * it afterward, preventing unexpected logout during cache maintenance.
-	 *
-	 * @param callable $callback Callback to execute with auth preservation.
-	 * @return mixed The return value of the callback.
-	 */
-	private static function with_auth_preservation( callable $callback ) {
-		// Use wp_get_current_user() directly (uncached) to snapshot the authentic
-		// user from WordPress' own session, NOT frl_get_current_user() which pulls
-		// from the plugin's persistent 'admin' cache group. Using the cached user
-		// can cause cross-user session hijack: if the persistent cache returns a
-		// stale WP_User object for the wrong user ID, wp_set_auth_cookie() below
-		// would re-issue an auth cookie for that wrong user, permanently logging
-		// User B in as User A (UID 1).
-		$current_user    = wp_get_current_user();
-		$current_user_id = $current_user->ID;
-		$auth_cookie     = wp_parse_auth_cookie( '', 'logged_in' );
-
-		try {
-			$result = $callback();
-		} finally {
-			// Guarantee auth restoration even if the callback throws.
-			if ( $current_user_id && $auth_cookie ) {
-				// Re-issue the auth cookie ONLY if the operation actually clobbered
-				// auth state — avoids 3 redundant Set-Cookie headers on every purge.
-				$post_user = wp_get_current_user();
-				if ( (int) $post_user->ID !== (int) $current_user_id || ! wp_validate_auth_cookie( '', 'logged_in' ) ) {
-					$remember = isset( $auth_cookie['expiration'] ) && ( (int) $auth_cookie['expiration'] - time() ) > ( 2 * DAY_IN_SECONDS );
-					wp_set_auth_cookie( $current_user_id, $remember );
-				}
-				wp_set_current_user( $current_user_id );
-			}
-		}
-
-		return $result;
-	}
-
-	/**
 	 * Purge all cache groups.
 	 *
 	 * @return array|array{runtime: int, persistent: int, WordPress: int, key_cache: int, transients: int, object_cache: int, groups: array} Cache clearing stats, or empty array if already running.
 	 */
 	public static function purge_all() {
-		// Capture the key: inside the closure __METHOD__ becomes {closure}.
 		$guard = __METHOD__;
 
 		if ( frl_is_already_running( $guard ) ) {
 			return array();
 		}
 
-		return self::with_auth_preservation(
-			function () use ( $guard ) {
-				try {
-					// Reset the cleared groups tracker for this batch operation
-					self::$groups_cleared = array();
+		try {
+			// Reset the cleared groups tracker for this batch operation
+			self::$groups_cleared = array();
 
-					$stats = array(
-						'runtime'      => 0,
-						'persistent'   => 0,
-						'wordpress'    => 0,
-						'key_cache'    => count( self::$key_cache ),
-						'transients'   => 0,     // Add missing key expected by logged-user.php
-						'object_cache' => 0,    // Add missing key expected by logged-user.php
-					);
+			$stats = array(
+				'runtime'      => 0,
+				'persistent'   => 0,
+				'wordpress'    => 0,
+				'key_cache'    => count( self::$key_cache ),
+				'transients'   => 0,     // Add missing key expected by logged-user.php
+				'object_cache' => 0,    // Add missing key expected by logged-user.php
+			);
 
 					// 1. Start with a clean slate - clear all runtime variables
 					self::$runtime_cache       = array();
@@ -877,14 +832,12 @@ class Frl_Cache_Manager {
 					// Reset batch flags so subsequent calls (e.g., clear_transients for a
 					// specific group, or a later single-group purge) are not skipped.
 					self::$transients_batch_deleted = false;
-					self::$storage_batch_flushed    = array();
+			self::$storage_batch_flushed = array();
 
-					return $stats;
-				} finally {
-					frl_is_already_running( $guard, true );
-				}
-			}
-		);
+			return $stats;
+		} finally {
+			frl_is_already_running( $guard, true );
+		}
 	}
 
 	/**

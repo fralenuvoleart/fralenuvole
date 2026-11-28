@@ -109,63 +109,20 @@ function frl_name( $name_prefix = '' ) {
  * @return WP_User The current user object (ID=0 if not logged in).
  */
 function frl_get_current_user() {
-	// Static cache
+	// Per-request static only: never persist WP_User across requests so WP validates session tokens.
 	static $current_user = null;
 
-	// Return cached user
 	if ( $current_user !== null ) {
 		return $current_user;
 	}
 
-	// Return dummy user if WP is loading early (not stored, so the real user is resolved later)
+	// Return dummy user if WP is loading early (not stored, so the real user is resolved later).
 	if ( ! function_exists( 'wp_get_current_user' ) || ( ! doing_action( 'plugins_loaded' ) && ! did_action( 'plugins_loaded' ) ) ) {
 		return new WP_User( 0 );
 	}
 
-	// No logged-in cookie: no session to key a persistent cache entry on.
-	if ( ! isset( $_COOKIE[ LOGGED_IN_COOKIE ] ) || ! is_string( $_COOKIE[ LOGGED_IN_COOKIE ] ) ) {
-		return wp_get_current_user();
-	}
-
-	// Use auth cookie for cache key.
-	// Include a short hash of the full cookie value (token portion) to bind the
-	// cache entry to the specific session, preventing cross-session cache hits.
-	// Otherwise, stale WP_User objects from the persistent 'admin' cache group
-	// (1-hour TTL) could be served to a different user's session.
-	$auth_cookie     = $_COOKIE[ LOGGED_IN_COOKIE ];
-	$cookie_username = (string) strtok( $auth_cookie, '|' );
-	$cookie_token    = substr( md5( $auth_cookie ), 0, 8 );
-	$cache_key       = 'user_' . $cookie_username . '_' . $cookie_token;
-
-	// Cache user lookup
-	$current_user = frl_cache_remember(
-		'admin',
-		$cache_key,
-		function () {
-			$user = wp_get_current_user();
-
-			// Ensure valid WP_User object
-			if ( ! ( $user instanceof WP_User ) ) {
-				return new WP_User( 0 );
-			}
-
-			return $user;
-		}
-	);
-
-	// 2. Ensure the cached value is actually a WP_User object
-	if ( ! ( $current_user instanceof WP_User ) ) {
-		$current_user = new WP_User( 0 );
-	}
-
-	// 3. Cross-session safety: verify the cached user's login matches the
-	//    current request's cookie username (case-insensitive, as MySQL matches logins).
-	//    If the persistent cache returned a stale WP_User for a different user,
-	//    invalidate and re-fetch.
-	if ( $current_user->ID > 0 && strcasecmp( $current_user->user_login, $cookie_username ) !== 0 ) {
-		frl_cache_clear( 'admin', $cache_key, false );
-		$current_user = wp_get_current_user();
-	}
+	$user         = wp_get_current_user();
+	$current_user = ( $user instanceof WP_User ) ? $user : new WP_User( 0 );
 
 	return $current_user;
 }

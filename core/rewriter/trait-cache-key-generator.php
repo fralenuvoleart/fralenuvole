@@ -34,22 +34,20 @@ trait Frl_Rewriter_Cache_Key_Trait {
 				// Optimization: Use crc32 for much faster hashing of the date string.
 				$cache_modifier = isset( $obj->post_modified ) ? dechex( crc32( (string) $obj->post_modified ) ) : '';
 			} elseif ( isset( $obj->term_id ) ) {
-				$unique_id = "term_{$obj->term_id}";
-				// Use term count as cache modifier for terms
-				$cache_modifier = isset( $obj->count ) ? $obj->count : '0';
+				$unique_id      = "term_{$obj->term_id}";
+				$cache_modifier = '';
 			} else {
 				$unique_id      = 'unknown_0';
 				$cache_modifier = '';
 			}
 		}
 
-		// Optimize URL hash - only hash the path portion (domain-agnostic)
+		// Include host + path in hash so multi-host/subdomain URLs never collide.
+		$host      = (string) ( wp_parse_url( $url, PHP_URL_HOST ) ?: '' );
 		$relative  = wp_make_link_relative( $url );
 		$path_only = wp_parse_url( $relative, PHP_URL_PATH ) ?: $relative;
-		// Optimization: Use crc32 for much faster hashing of the URL path.
-		$url_hash = dechex( crc32( (string) $path_only ) );
+		$url_hash  = dechex( crc32( $host . '|' . (string) $path_only ) );
 
-		// Cache keys for group permalink are already language-aware
 		return "rewriter_key_{$object_type}_{$unique_id}_{$cache_modifier}_{$url_hash}";
 	}
 }

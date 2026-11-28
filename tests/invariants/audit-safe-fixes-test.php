@@ -465,4 +465,33 @@ frl_test_ok(
 	'M2 & M3: host check normalizes HTTP_HOST and frl_is_admin() falls back to SCRIPT_NAME before $pagenow'
 );
 
+// 30. H2, H4/M11, M4, M10: no persistent user/cap/link/version caches; identity block marker cached.
+$fn_src = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'includes/helpers/functions.php' );
+$cm_src = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'core/cache/class-cache-manager.php' );
+frl_test_ok(
+	! str_contains( $fn_src, "frl_cache_remember(\n\t\t'admin'," ) &&
+	! str_contains( $ac_src, "frl_cache_remember(\n\t\t'admin'," ) &&
+	! str_contains( $cm_src, 'with_auth_preservation' ),
+	'H2: user/caps use per-request static only and with_auth_preservation() is removed'
+);
+$rewriter_src = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'core/rewriter/class-rewriter.php' );
+$key_gen_src  = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'core/rewriter/trait-cache-key-generator.php' );
+frl_test_ok(
+	! str_contains( $rewriter_src, "frl_cache_get( 'permalinks', \$cache_key" ) &&
+	! str_contains( $rewriter_src, "frl_cache_remember(\n\t\t\t\t'permalinks'," ) &&
+	str_contains( $key_gen_src, 'PHP_URL_HOST' ) &&
+	! str_contains( $key_gen_src, '$obj->count' ),
+	'H4 & M11: transform_url() uses request-static memo only; key includes host and drops term count'
+);
+$util_src = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'includes/helpers/utilities.php' );
+frl_test_ok(
+	! str_contains( $util_src, "frl_cache_remember(\n\t\t\$group,\n\t\t\$key," ),
+	'M4: frl_get_assets_versions() uses direct per-request stat() instead of persistent cache'
+);
+$ts_src = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'core/translator/class-translation-service.php' );
+frl_test_ok(
+	str_contains( $ts_src, "array( 'identity' => true )" ),
+	'M10: get_translation_block() caches compact identity marker for untranslated blocks'
+);
+
 frl_test_done();

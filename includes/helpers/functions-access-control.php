@@ -36,24 +36,27 @@ function frl_has_access( $capability = FRL_PLUGIN_ACCESS ) {
 	$capability = $capability ?: FRL_PLUGIN_ACCESS;
 	$user       = frl_get_current_user();
 
+	if ( $user->ID === 0 ) {
+		return false;
+	}
+
 	if ( $user->ID === FRL_PLUGIN_SUPERADMIN_ID ) {
 		return true;
 	}
 
 	// Only user ID 1 can pass; 'superadmin' is never given to anyone else.
 	if ( $capability === 'superadmin' ) {
-		return $user->ID === FRL_PLUGIN_SUPERADMIN_ID;
+		return false;
 	}
 
-	$cache_key = "user_uid{$user->ID}_can_{$capability}";
-	return frl_cache_remember(
-		'admin',
-		$cache_key,
-		function () use ( $user, $capability ) {
-			return $user->has_cap( $capability );
-		},
-		300
-	);
+	// Per-request static only: never persist capabilities across requests so demotions take effect immediately.
+	static $cap_cache = array();
+	$cache_key        = $user->ID . '|' . $capability;
+	if ( ! array_key_exists( $cache_key, $cap_cache ) ) {
+		$cap_cache[ $cache_key ] = $user->has_cap( $capability );
+	}
+
+	return $cap_cache[ $cache_key ];
 }
 
 /**

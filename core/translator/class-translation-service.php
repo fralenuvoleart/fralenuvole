@@ -261,7 +261,8 @@ final class Frl_Translation_Service {
 		$cached_data  = frl_cache_get( 'blocks', $cache_key );
 
 		if ( is_array( $cached_data ) ) {
-			$translated_html = $this->apply_translation_mappings( $block_content, $cached_data['mappings'] ?? array() );
+			$identity_only   = ! empty( $cached_data['identity'] );
+			$translated_html = $this->apply_translation_mappings( $block_content, $cached_data['mappings'] ?? array(), $identity_only );
 			$translated_html = apply_filters( 'frl_block_translation_filter', $translated_html );
 			return $translated_html ?: $block_content;
 		}
@@ -269,10 +270,11 @@ final class Frl_Translation_Service {
 		// Cache miss: build mappings (the expensive work).
 		$mappings_data = $this->build_translation_mappings( $patterns );
 
-		// If no actual translations were found, apply identity mappings and skip caching.
-		// This prevents transient bloat on sites where content is already in the default language.
+		// Cache a compact identity marker when no actual translations exist so default-language
+		// pages skip rebuilding mappings on every render without bloating the cache.
 		if ( ! $this->has_actual_translations( $mappings_data['mappings'] ) ) {
-			$translated_html = $this->apply_translation_mappings( $block_content, $mappings_data['mappings'] );
+			frl_cache_set( 'blocks', $cache_key, array( 'identity' => true ), DAY_IN_SECONDS );
+			$translated_html = $this->apply_translation_mappings( $block_content, $mappings_data['mappings'], true );
 			$translated_html = apply_filters( 'frl_block_translation_filter', $translated_html );
 			return $translated_html ?: $block_content;
 		}
@@ -919,11 +921,11 @@ final class Frl_Translation_Service {
 	 * @param array $mappings ['text' => [...], 'permalink' => [...]]
 	 * @return string Translated content
 	 */
-	private function apply_translation_mappings( string $content, array $mappings ): string {
+	private function apply_translation_mappings( string $content, array $mappings, bool $identity_only = false ): string {
 		$text_map      = $mappings['text'] ?? array();
 		$permalink_map = $mappings['permalink'] ?? array();
 
-		if ( empty( $text_map ) && empty( $permalink_map ) ) {
+		if ( ! $identity_only && empty( $text_map ) && empty( $permalink_map ) ) {
 			return $content;
 		}
 

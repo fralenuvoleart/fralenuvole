@@ -178,23 +178,19 @@ final class Frl_Rewriter implements Frl_Rewriter_Interface {
 			return $url;
 		}
 
-		// Fast-path cache check: generate the key and return immediately on hit.
-		// This eliminates the get_enabled_features() array_filter call on every
-		// post_type_link / term_link filter invocation when the result is already cached.
-		$cache_key = $this->generate_cache_key( $url, $obj );
-		$cached    = frl_cache_get( 'permalinks', $cache_key );
-		if ( is_string( $cached ) ) {
-			return $cached;
+		// Per-request static memo only: string transforms are cheaper than persistent Redis/transient round-trips.
+		static $url_cache = array();
+		$cache_key        = $this->generate_cache_key( $url, $obj );
+		if ( isset( $url_cache[ $cache_key ] ) ) {
+			return $url_cache[ $cache_key ];
 		}
 
 		// Re-entrancy protection: prevent recursive URL processing during ACF relationship queries.
-		// Use string concatenation for the key instead of md5 for maximum performance.
 		static $processing_urls = array();
 		$object_id              = isset( $obj->ID ) ? $obj->ID : ( isset( $obj->term_id ) ? $obj->term_id : 'unknown' );
 		$re_entrancy_key        = $object_id . '_' . $url;
 
 		if ( isset( $processing_urls[ $re_entrancy_key ] ) ) {
-			// Cache was already checked above and was a miss; no result available yet.
 			return $url;
 		}
 
@@ -207,85 +203,74 @@ final class Frl_Rewriter implements Frl_Rewriter_Interface {
 			return $url;
 		}
 
-		// cache_key already generated above.
-
 		try {
-			$result = frl_cache_remember(
-				'permalinks',
-				$cache_key,
-				function () use ( $url, $obj, $features ) {
-					$transformed_url = $url;
+			$transformed_url = $url;
 
-					// Dispatcher cache: map object signature -> applicable features (class-level LRU).
-					// $feature_order_lru is keyed by signature (value unused) so both "touch"
-					// (move-to-end) and "evict oldest" are O(1) via unset()/re-insert and array_key_first().
-					$base_class = ( $obj instanceof WP_Post ) ? 'WP_Post' : ( ( $obj instanceof WP_Term ) ? 'WP_Term' : get_class( $obj ) );
-					$signature  = $base_class;
-					if ( isset( $obj->post_type ) ) {
-						$signature .= '_' . $obj->post_type;
-					} elseif ( isset( $obj->taxonomy ) ) {
-						$signature .= '_' . $obj->taxonomy;
-					}
+			// Dispatcher cache: map object signature -> applicable features (class-level LRU).
+			$base_class = ( $obj instanceof WP_Post ) ? 'WP_Post' : ( ( $obj instanceof WP_Term ) ? 'WP_Term' : get_class( $obj ) );
+			$signature  = $base_class;
+			if ( isset( $obj->post_type ) ) {
+				$signature .= '_' . $obj->post_type;
+			} elseif ( isset( $obj->taxonomy ) ) {
+				$signature .= '_' . $obj->taxonomy;
+			}
 
-					// LRU memory guard: evict oldest entries when cache exceeds 1024
-					if ( count( self::$feature_match_lru ) >= 1024 && ! isset( self::$feature_match_lru[ $signature ] ) ) {
-						// Remove oldest 10% of entries
-						$evict_count = (int) ceil( count( self::$feature_order_lru ) * 0.1 );
-						for ( $i = 0; $i < $evict_count && ! empty( self::$feature_order_lru ); $i++ ) {
-							$oldest = array_key_first( self::$feature_order_lru );
-							unset( self::$feature_order_lru[ $oldest ], self::$feature_match_lru[ $oldest ] );
-						}
-					}
-
-					if ( isset( self::$feature_match_lru[ $signature ] ) ) {
-						$applicable = self::$feature_match_lru[ $signature ];
-						// Move to end of LRU order — O(1) touch via unset + re-insert
-						unset( self::$feature_order_lru[ $signature ] );
-						self::$feature_order_lru[ $signature ] = true;
-					} else {
-						$applicable = array();
-						foreach ( $features as $feature ) {
-							if ( $feature->is_enabled() && $feature->applies_to( $obj ) ) {
-								$applicable[] = $feature;
-							}
-						}
-						self::$feature_match_lru[ $signature ] = $applicable;
-						self::$feature_order_lru[ $signature ] = true;
-					}
-
-					// Early return if no features apply to this specific object
-					if ( empty( $applicable ) ) {
-						return $url;
-					}
-
-					// Apply transforms only from applicable list
-					foreach ( $applicable as $feature ) {
-						try {
-							$next_url = $feature->transform( $transformed_url, $obj );
-
-							if ( is_string( $next_url ) ) {
-								$transformed_url = $next_url;
-							}
-						} catch ( Throwable $e ) {
-							frl_log(
-								'Rewriter feature {feature} failed during URL transformation: {error}',
-								array(
-									'feature' => $feature->get_name(),
-									'error'   => $e->getMessage(),
-								)
-							);
-						}
-					}
-
-					return $transformed_url;
+			// LRU memory guard: evict oldest entries when cache exceeds 1024
+			if ( count( self::$feature_match_lru ) >= 1024 && ! isset( self::$feature_match_lru[ $signature ] ) ) {
+				$evict_count = (int) ceil( count( self::$feature_order_lru ) * 0.1 );
+				for ( $i = 0; $i < $evict_count && ! empty( self::$feature_order_lru ); $i++ ) {
+					$oldest = array_key_first( self::$feature_order_lru );
+					unset( self::$feature_order_lru[ $oldest ], self::$feature_match_lru[ $oldest ] );
 				}
-			);
+			}
+
+			if ( isset( self::$feature_match_lru[ $signature ] ) ) {
+				$applicable = self::$feature_match_lru[ $signature ];
+				unset( self::$feature_order_lru[ $signature ] );
+				self::$feature_order_lru[ $signature ] = true;
+			} else {
+				$applicable = array();
+				foreach ( $features as $feature ) {
+					if ( $feature->is_enabled() && $feature->applies_to( $obj ) ) {
+						$applicable[] = $feature;
+					}
+				}
+				self::$feature_match_lru[ $signature ] = $applicable;
+				self::$feature_order_lru[ $signature ] = true;
+			}
+
+			if ( ! empty( $applicable ) ) {
+				foreach ( $applicable as $feature ) {
+					try {
+						$next_url = $feature->transform( $transformed_url, $obj );
+						if ( is_string( $next_url ) ) {
+							$transformed_url = $next_url;
+						}
+					} catch ( Throwable $e ) {
+						frl_log(
+							'Rewriter feature {feature} failed during URL transformation: {error}',
+							array(
+								'feature' => $feature->get_name(),
+								'error'   => $e->getMessage(),
+							)
+						);
+					}
+				}
+			}
+
+			$result = $transformed_url;
 		} finally {
 			unset( $processing_urls[ $re_entrancy_key ] );
 		}
 
 		// Final safety check: Ensure we always return a string
-		return is_string( $result ) ? $result : $url;
+		$result = is_string( $result ) ? $result : $url;
+		if ( count( $url_cache ) >= 4096 ) {
+			$url_cache = array();
+		}
+		$url_cache[ $cache_key ] = $result;
+
+		return $result;
 	}
 
 	// generate_cache_key() now provided by trait
