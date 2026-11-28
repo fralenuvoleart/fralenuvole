@@ -372,7 +372,7 @@ function frl_handle_action_clear_wp_alloptions() {
 		'success'       => true,
 		'message_parts' => array(
 			'<strong>' . __( 'Alloptions Cache', 'fralenuvole' ) . '</strong>',
-			__( '- WordPress alloptions cache cleared; it will reload from the database.', FRL_PREFIX ),
+			__( '- WordPress alloptions cache cleared; it will reload from the database.', 'fralenuvole' ),
 		),
 		'notice_type'   => 'success',
 	);

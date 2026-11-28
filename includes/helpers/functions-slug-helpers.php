@@ -60,7 +60,7 @@ function frl_get_post_id_by_slug( $slug, ?string $lang = null ) {
 		return 0;
 	}
 
-	$lang = $lang ?? frl_get_language();
+	$lang = ( null !== $lang && '' !== $lang ) ? $lang : frl_get_language();
 
 	$context   = 'post';
 	$index_key = $lang . '|' . $slug;
@@ -151,7 +151,7 @@ function frl_get_term_id_by_slug( $slug, $taxonomy = 'category', ?string $lang =
 		return (int) $cached;
 	}
 
-	$term = frl_find_term_by_path( (string) $slug, $taxonomy );
+	$term = frl_find_term_by_path( (string) $slug, $taxonomy, $lang );
 	if ( $term ) {
 		$term_id = (int) $term->term_id;
 		frl_cache_set( 'permalinks', $cache_key, $term_id, null, $lang );
@@ -164,13 +164,14 @@ function frl_get_term_id_by_slug( $slug, $taxonomy = 'category', ?string $lang =
 }
 
 /**
- * Resolve a term from a slug or a parent/child path.
+ * Resolve a term from a slug or a parent/child path, optionally scoped to a language.
  *
- * @param string $path     Slug or hierarchical path.
- * @param string $taxonomy Taxonomy name.
+ * @param string      $path     Slug or hierarchical path.
+ * @param string      $taxonomy Taxonomy name.
+ * @param string|null $lang     Optional Polylang language code.
  * @return WP_Term|null Term on success, null when not found.
  */
-function frl_find_term_by_path( string $path, string $taxonomy ) {
+function frl_find_term_by_path( string $path, string $taxonomy, ?string $lang = null ) {
 	$parts = array_values( array_filter( explode( '/', trim( $path, '/' ) ) ) );
 	if ( empty( $parts ) ) {
 		return null;
@@ -178,20 +179,34 @@ function frl_find_term_by_path( string $path, string $taxonomy ) {
 
 	$leaf = (string) end( $parts );
 
-	// Single-segment path: a direct slug lookup is enough.
+	// Single-segment path: query with explicit 'lang' when provided (get_term_by() cannot take 'lang').
 	if ( count( $parts ) === 1 ) {
+		if ( null !== $lang && '' !== $lang ) {
+			$terms = get_terms(
+				array(
+					'taxonomy'   => $taxonomy,
+					'slug'       => $leaf,
+					'hide_empty' => false,
+					'number'     => 1,
+					'lang'       => $lang,
+				)
+			);
+			return ( ! is_wp_error( $terms ) && ! empty( $terms ) ) ? $terms[0] : null;
+		}
 		$term = get_term_by( 'slug', $leaf, $taxonomy );
 		return $term ? $term : null;
 	}
 
 	// Several terms can share the leaf slug; keep the one whose ancestors match the path.
-	$terms = get_terms(
-		array(
-			'taxonomy'   => $taxonomy,
-			'slug'       => $leaf,
-			'hide_empty' => false,
-		)
+	$term_args = array(
+		'taxonomy'   => $taxonomy,
+		'slug'       => $leaf,
+		'hide_empty' => false,
 	);
+	if ( null !== $lang && '' !== $lang ) {
+		$term_args['lang'] = $lang;
+	}
+	$terms = get_terms( $term_args );
 	if ( is_wp_error( $terms ) ) {
 		return null;
 	}

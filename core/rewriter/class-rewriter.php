@@ -391,11 +391,9 @@ final class Frl_Rewriter implements Frl_Rewriter_Interface {
 	 * The 'options' clear is required because feature config hashes are derived from
 	 * frl_get_option() values: a stale option cache would serve old cached rules.
 	 *
-	 * Deferred: rules are registered at init from the old settings, so flag one flush
-	 * for the next admin/cron/CLI request. Not deferred: flush at shutdown (once per
-	 * request), for callers whose rules are already current (button, cron, update).
+	 * Clears options/rewriter caches and flags one flush for the next admin/cron/CLI request.
 	 *
-	 * @param bool $deferred True to flush from a later request.
+	 * @param bool $deferred Deprecated/unused — all flushes now use frl_request_rewrite_flush().
 	 */
 	public static function clear_rewriter_caches( bool $deferred = false ): void {
 		if ( ! frl_is_already_running( __METHOD__ ) ) {

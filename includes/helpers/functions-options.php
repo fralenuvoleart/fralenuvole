@@ -129,9 +129,6 @@ function frl_update_option( $key, $value_param, $clear_cache = true, $autoload_p
 	$autoload_default = in_array( $key, FRL_AUTOLOAD_OPTIONS, true ) ? 'yes' : 'no';
 	$autoload         = frl_normalize_autoload( $autoload_param ?? $autoload_default );
 
-	// Strip stale anonymous closures from prior writes to the same key in this request.
-	// Without this, multiple frl_update_option() calls accumulate priority-9999 filters
-	// returning old values, overriding the latest write. Closures are anonymous and cannot
 	// WP's update_option() refreshes its own alloptions/options cache for native get_option().
 	$result = update_option( $prefixed_key, $normalized_value, $autoload );
 

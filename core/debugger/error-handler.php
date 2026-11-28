@@ -111,7 +111,7 @@ function frl_errors_handle_error( $errlevel, $errstring, $errfile, $errline ): b
 	}
 
 	// Fatal errors must not be swallowed: let PHP log once and halt.
-	if ( (bool) ( $errlevel & E_RECOVERABLE_ERROR ) ) {
+	if ( (bool) ( $errlevel & ( E_USER_ERROR | E_RECOVERABLE_ERROR ) ) ) {
 		return false;
 	}
 

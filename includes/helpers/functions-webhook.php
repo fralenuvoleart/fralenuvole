@@ -35,7 +35,21 @@ function frl_is_duplicate_operation( string $key, int $interval = 60 ): bool {
 
 	// Expired lock row: replace atomically.
 	delete_option( $option_name );
-	return ! add_option( $option_name, $expires_at, '', false );
+	$locked = ! add_option( $option_name, $expires_at, '', false );
+
+	// Opportunistically prune expired DB dedup rows so wp_options never accumulates dead keys.
+	global $wpdb;
+	if ( isset( $wpdb ) && $wpdb instanceof wpdb ) {
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND CAST(option_value AS UNSIGNED) < %d LIMIT 50",
+				$wpdb->esc_like( '_frl_wh_dedup_' ) . '%',
+				time()
+			)
+		);
+	}
+
+	return $locked;
 }
 
 /**

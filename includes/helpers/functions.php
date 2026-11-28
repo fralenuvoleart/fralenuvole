@@ -109,22 +109,14 @@ function frl_name( $name_prefix = '' ) {
  * @return WP_User The current user object (ID=0 if not logged in).
  */
 function frl_get_current_user() {
-	// Per-request static only: never persist WP_User across requests so WP validates session tokens.
-	static $current_user = null;
-
-	if ( $current_user !== null ) {
-		return $current_user;
-	}
-
-	// Return dummy user if WP is loading early (not stored, so the real user is resolved later).
+	// Return dummy user if WP is loading early (before pluggable wp_get_current_user is available).
 	if ( ! function_exists( 'wp_get_current_user' ) || ( ! doing_action( 'plugins_loaded' ) && ! did_action( 'plugins_loaded' ) ) ) {
 		return new WP_User( 0 );
 	}
 
-	$user         = wp_get_current_user();
-	$current_user = ( $user instanceof WP_User ) ? $user : new WP_User( 0 );
-
-	return $current_user;
+	// Delegate directly to WP core (which memoizes in global $current_user and updates on wp_set_current_user()).
+	$user = wp_get_current_user();
+	return ( $user instanceof WP_User ) ? $user : new WP_User( 0 );
 }
 
 /**

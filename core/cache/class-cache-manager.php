@@ -252,7 +252,7 @@ class Frl_Cache_Manager {
 
 		// For language-specific groups, add language prefix (O(1) lookup)
 		if ( isset( self::$language_groups_map[ $group ] ) ) {
-			$lang = $language ?? frl_get_language();
+			$lang = ( null !== $language && '' !== $language ) ? $language : frl_get_language();
 			return $prefix . '_' . $lang . '_' . $key;
 		}
 
@@ -290,7 +290,10 @@ class Frl_Cache_Manager {
 	private static function bump_group_generation( string $group ): int {
 		$next = function_exists( 'wp_cache_incr' ) ? wp_cache_incr( $group, 1, self::GENERATION_GROUP ) : false;
 		if ( false === $next || ! is_numeric( $next ) || (int) $next < 2 ) {
-			$current = self::$group_generations[ $group ] ?? 1;
+			$stored  = wp_cache_get( $group, self::GENERATION_GROUP );
+			$current = isset( self::$group_generations[ $group ] )
+				? self::$group_generations[ $group ]
+				: ( ( is_numeric( $stored ) && (int) $stored >= 1 ) ? (int) $stored : 1 );
 			$next    = $current + 1;
 			wp_cache_set( $group, $next, self::GENERATION_GROUP, 0 );
 		}
@@ -905,7 +908,7 @@ class Frl_Cache_Manager {
 
 			return $stats;
 		} finally {
-			frl_is_already_running( $guard, true );
+			frl_is_already_running( __METHOD__, true );
 		}
 	}
 
@@ -921,13 +924,12 @@ class Frl_Cache_Manager {
 	 */
 	private static function hydrate_result_from_group_keys( string $group ): array {
 		$result           = array();
-		$group_prefix     = $group . '_';
-		$prefix_len       = strlen( $group_prefix );
+		$prefix_pattern   = '/^' . preg_quote( $group, '/' ) . '(?:_g\d+)?_/';
 		$group_cache_keys = self::$group_keys[ $group ] ?? array();
 
 		foreach ( array_keys( $group_cache_keys ) as $cache_key ) {
 			if ( isset( self::$runtime_cache[ $cache_key ] ) ) {
-				$key            = substr( $cache_key, $prefix_len );
+				$key            = (string) preg_replace( $prefix_pattern, '', (string) $cache_key, 1 );
 				$result[ $key ] = self::$runtime_cache[ $cache_key ];
 			}
 		}
@@ -1724,7 +1726,7 @@ class Frl_Cache_Manager {
 
 			return $stats;
 		} finally {
-			frl_is_already_running( $guard, true );
+			frl_is_already_running( __METHOD__, true );
 		}
 	}
 

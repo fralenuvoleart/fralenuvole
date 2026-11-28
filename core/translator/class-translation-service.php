@@ -710,12 +710,23 @@ final class Frl_Translation_Service {
 		if ( array_key_exists( $key, $this->object_language_cache ) ) {
 			return $this->object_language_cache[ $key ];
 		}
-		if ( $type === 'term' ) {
-			$this->object_language_cache[ $key ] = $this->detect_term_language( $id );
-			return $this->object_language_cache[ $key ];
+
+		$lang = ( 'term' === $type )
+			? $this->adapter->get_term_language( $id )
+			: $this->adapter->get_post_language( $id );
+
+		if ( is_string( $lang ) && '' !== $lang ) {
+			$this->object_language_cache[ $key ] = $lang;
+			return $lang;
 		}
-		$this->object_language_cache[ $key ] = $this->detect_post_language( $id );
-		return $this->object_language_cache[ $key ];
+
+		// Object has no assigned language: fall back to request language, and only
+		// memoize once Polylang has finalized the request language.
+		$fallback = $this->get_language();
+		if ( ! function_exists( 'did_action' ) || did_action( 'pll_language_defined' ) ) {
+			$this->object_language_cache[ $key ] = $fallback;
+		}
+		return $fallback;
 	}
 
 	/**

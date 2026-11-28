@@ -544,10 +544,10 @@ frl_test_ok(
 frl_test_ok(
 	str_contains( $lifecycle_src, "frl_get_uploads_location( 'backups' )" ) &&
 	str_contains( $cc_src, "add_filter( 'wp_update_attachment_metadata'" ) &&
-	! str_contains( $err_src, 'E_USER_ERROR' ) &&
+	str_contains( $err_src, 'E_USER_ERROR | E_RECOVERABLE_ERROR' ) &&
 	str_contains( $wh_src, 'wp_remote_post(' ) &&
 	! str_contains( $wh_src, 'curl_init(' ),
-	'L4/L6/L7/L10: uploads backups dir, add_filter on attachment metadata, no E_USER_ERROR, wp_remote_post webhook'
+	'L4/L6/L7/L10: uploads backups dir, add_filter on attachment metadata, fatal E_USER_ERROR pass-through, wp_remote_post webhook'
 );
 
 // 34. M12 & L9: unified rewrite-flush path; constant-derived option loaders use static only.
@@ -561,6 +561,21 @@ frl_test_ok(
 	! str_contains( $opt_src, "'runtime_options_defaults'" ) &&
 	! str_contains( $opt_src, "'config_options_fields_flat'" ),
 	'L9: constant-derived option loaders use per-request static only (no Redis/transient trips)'
+);
+
+// 35. Regression guards from post-audit commit review.
+frl_test_ok(
+	! str_contains( $cm_src, 'frl_is_already_running( $guard, true )' ) &&
+	str_contains( $cm_src, '(?:_g\d+)?_' ),
+	'Regressions #1/#5: purge_light releases __METHOD__ guard; hydrate_result_from_group_keys strips _gN_ prefix'
+);
+frl_test_ok(
+	! str_contains( $fn_src, 'static $current_user = null;' ),
+	'Regression #2: frl_get_current_user() delegates to wp_get_current_user() without latching early WP_User(0)'
+);
+frl_test_ok(
+	str_contains( $slug_helpers_src, 'function frl_find_term_by_path( string $path, string $taxonomy, ?string $lang = null )' ),
+	'Regression #4: frl_find_term_by_path() scopes term lookups by explicit $lang'
 );
 
 frl_test_done();
