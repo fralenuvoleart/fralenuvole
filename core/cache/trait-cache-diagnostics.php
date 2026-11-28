@@ -196,7 +196,7 @@ trait Frl_Cache_Diagnostics_Trait {
 	/**
 	 * Get cache configuration for display purposes.
 	 *
-	 * @return array{PREFIX: string, TTL: array, persistent_groups: array, cache_dependencies: array, LOCK_TTL: int} Cache configuration.
+	 * @return array{PREFIX: string, TTL: array, persistent_groups: array, cache_dependencies: array} Cache configuration.
 	 */
 	public static function get_cache_config() {
 		// Config mirrors on the host class are never mutated; read source constants.
@@ -205,7 +205,6 @@ trait Frl_Cache_Diagnostics_Trait {
 			'TTL'                => FRL_CACHE_TTL,
 			'persistent_groups'  => FRL_CACHE_PERSISTENT_GROUPS,
 			'cache_dependencies' => FRL_CACHE_DEPENDENCIES,
-			'LOCK_TTL'           => Frl_Cache_Manager::LOCK_TTL,
 		);
 	}
 }

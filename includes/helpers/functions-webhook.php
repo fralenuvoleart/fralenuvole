@@ -240,52 +240,48 @@ function frl_send_webhook( string $url, array $data, ?string $dedup_key = null, 
 		'error'     => null,
 	);
 
-	$ch = curl_init( $url );
-	if ( false === $ch ) {
-		$result['error'] = 'Failed to initialize cURL handle';
-		frl_log( 'WEBHOOK ERROR: curl_init() failed for {url}', array( 'url' => $url ) );
+	$response = wp_remote_post(
+		$url,
+		array(
+			'timeout'     => $timeout,
+			'headers'     => array(
+				'Accept'       => 'application/json',
+				'Content-Type' => 'application/json',
+			),
+			'body'        => $json_payload,
+			'data_format' => 'body',
+		)
+	);
+
+	if ( is_wp_error( $response ) ) {
+		$error           = $response->get_error_message();
+		$result['error'] = $error;
+		frl_log(
+			'WEBHOOK ERROR: wp_remote_post() failed for frl_send_webhook(). Error: {error}. Payload: {payload}',
+			array(
+				'error'   => $error,
+				'payload' => $json_payload,
+			)
+		);
 		return $result;
 	}
 
-	try {
-		curl_setopt( $ch, CURLOPT_RETURNTRANSFER, true );
-		curl_setopt( $ch, CURLOPT_HTTPHEADER, array( 'Accept: application/json', 'Content-Type: application/json' ) );
-		curl_setopt( $ch, CURLOPT_POST, true );
-		curl_setopt( $ch, CURLOPT_POSTFIELDS, $json_payload );
-		curl_setopt( $ch, CURLOPT_TIMEOUT, $timeout );
-		curl_setopt( $ch, CURLOPT_CONNECTTIMEOUT, 5 );
-		curl_setopt( $ch, CURLOPT_NOSIGNAL, true );
-		curl_setopt( $ch, CURLOPT_ENCODING, '' );
+	$http_code           = (int) wp_remote_retrieve_response_code( $response );
+	$body                = wp_remote_retrieve_body( $response );
+	$result['http_code'] = $http_code;
 
-		$response            = curl_exec( $ch );
-		$http_code           = curl_getinfo( $ch, CURLINFO_HTTP_CODE );
-		$result['http_code'] = $http_code;
-
-		if ( $response === false ) {
-			$error           = curl_error( $ch );
-			$result['error'] = $error;
-			frl_log(
-				'WEBHOOK ERROR: cURL execution failed for frl_send_webhook(). Error: {error}. Payload: {payload}',
-				array(
-					'error'   => $error,
-					'payload' => $json_payload,
-				)
-			);
-		} elseif ( $http_code < 200 || $http_code >= 300 ) {
-			$result['error'] = 'http_' . $http_code;
-			frl_log(
-				'WEBHOOK ERROR: Received non-2xx HTTP status code ({status}) in frl_send_webhook(). Response: {response}. Payload: {payload}',
-				array(
-					'status'   => $http_code,
-					'response' => $response,
-					'payload'  => $json_payload,
-				)
-			);
-		} else {
-			$result['success'] = true;
-		}
-	} finally {
-		$ch = null; // curl_close() deprecated since PHP 8.5; no-op since 8.0
+	if ( $http_code < 200 || $http_code >= 300 ) {
+		$result['error'] = 'http_' . $http_code;
+		frl_log(
+			'WEBHOOK ERROR: Received non-2xx HTTP status code ({status}) in frl_send_webhook(). Response: {response}. Payload: {payload}',
+			array(
+				'status'   => $http_code,
+				'response' => $body,
+				'payload'  => $json_payload,
+			)
+		);
+	} else {
+		$result['success'] = true;
 	}
 
 	return $result;

@@ -531,4 +531,23 @@ frl_test_ok(
 	'M9: webhook dedup uses atomic wp_cache_add/add_option lock and persists failed payloads to _frl_webhook_failed'
 );
 
+// 33. Low batch (L1, L4, L5, L6, L7, L8, L10).
+$cc_src  = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'core/cache/cache-cleanup.php' );
+$err_src = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'core/debugger/error-handler.php' );
+$tp_src  = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'modules/thirdparty/thirdparty.php' );
+frl_test_ok(
+	! str_contains( $cm_src, 'FRL_CACHE_LOCK_TTL' ) &&
+	! str_contains( $lifecycle_src, 'frl_daily_cache_cleanup' ) &&
+	1 === substr_count( $tp_src, 'autoptimize_filter_css_fixurl_newurl' ),
+	'L1: dead LOCK_TTL, frl_daily_cache_cleanup, and duplicate Autoptimize filter removed'
+);
+frl_test_ok(
+	str_contains( $lifecycle_src, "frl_get_uploads_location( 'backups' )" ) &&
+	str_contains( $cc_src, "add_filter( 'wp_update_attachment_metadata'" ) &&
+	! str_contains( $err_src, 'E_USER_ERROR' ) &&
+	str_contains( $wh_src, 'wp_remote_post(' ) &&
+	! str_contains( $wh_src, 'curl_init(' ),
+	'L4/L6/L7/L10: uploads backups dir, add_filter on attachment metadata, no E_USER_ERROR, wp_remote_post webhook'
+);
+
 frl_test_done();

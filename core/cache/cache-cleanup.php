@@ -36,7 +36,7 @@ add_action( 'updated_option', 'frl_clear_option_cache', 10, 1 );
 // Invalidation for unversioned keys (TTL was their only safety net).
 add_action( 'acf/save_post', 'frl_clear_acf_option_shortcode_cache', 1000, 1 );
 add_action( 'customize_save_after', 'frl_clear_login_inline_style_cache', 10, 0 );
-add_action( 'wp_update_attachment_metadata', 'frl_clear_svg_dims_cache', 10, 2 );
+add_filter( 'wp_update_attachment_metadata', 'frl_clear_svg_dims_cache', 10, 2 );
 
 /**
  * Bump the post cache version and clear tracked translated meta caches.

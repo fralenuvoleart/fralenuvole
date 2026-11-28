@@ -158,19 +158,18 @@ function frl_defer_css( string $html, string $handle, string $href, string $medi
 		$script = $script_parts[0];
 		if ( is_string( $script ) ) {
 			if ( str_contains( $href, $script ) ) {
-				// Quote-agnostic match on the media="all"/media='all' attribute — WP core
-				// currently emits single quotes, but a literal str_replace("media='all'", ...)
-				// would silently no-op (leaving the stylesheet un-deferred, with no error) if a
-				// theme/plugin filtering style_loader_tag ever normalizes to double quotes.
-				$deferred_html = preg_replace_callback(
-					'/media=([\'"])all\1/',
-					function () {
-						return "data-plugin='" . FRL_NAME . "' data-parsing='defer-css' media='print' onload='this.media=\"all\"'";
-					},
-					$html,
-					1
-				);
-				return $deferred_html ?? $html;
+				$defer_attrs = "data-plugin='" . FRL_NAME . "' data-parsing='defer-css' media='print' onload='this.media=\"all\"'";
+				$count       = 0;
+				$deferred    = preg_replace( '/media=([\'"])all\1/', $defer_attrs, $html, 1, $count );
+				if ( $count > 0 && is_string( $deferred ) ) {
+					return $deferred;
+				}
+				// Handle <link> tags with no media attribute at all.
+				if ( ! preg_match( '/\bmedia\s*=/i', $html ) ) {
+					$injected = preg_replace( '/\s*\/?>/', ' ' . $defer_attrs . '$0', $html, 1 );
+					return is_string( $injected ) ? $injected : $html;
+				}
+				return $html;
 			}
 		}
 	}

@@ -45,8 +45,6 @@ class Frl_Cache_Manager {
 	/** Default TTL per group (seconds). */
 	private static array $default_ttls = FRL_CACHE_TTL;
 
-	const LOCK_TTL = FRL_CACHE_LOCK_TTL;
-
 	private static array $cache_dependencies = FRL_CACHE_DEPENDENCIES;
 
 	/** Groups cleared this request (dedup). */
@@ -761,29 +759,32 @@ class Frl_Cache_Manager {
 			return array( 'transients' => 0 );
 		}
 
-		$prefix = self::PREFIX;
-		if ( $group ) {
-			$prefix .= $group . '_';
+		try {
+			$prefix = self::PREFIX;
+			if ( $group ) {
+				$prefix .= $group . '_';
+			}
+
+			$stats = self::delete_transients_from_db( $prefix );
+
+			// Clear the runtime static cache used by frl_get_transient/frl_set_transient
+			$runtime_transient_cache = &frl_transients_static_cache();
+			if ( $group === null ) {
+				$runtime_transient_cache     = array();
+				$stats['runtime_transients'] = 'all';
+				// Also clear 'all_transients' key cache
+				// which stores the result of frl_get_all_plugin_transients().
+				self::clear_group_with_dependencies( 'staticdata', 'all_transients' );
+			} else {
+				// For specific $group DB deletions, frl_transients_static_cache() (global static) is not cleared here.
+				// Individual frl_delete_transient() calls manage their entries.
+				$stats['runtime_transients'] = 'group ' . $group . ' DB clear; frl_transients_static_cache() not reset for subgroup';
+			}
+
+			return $stats;
+		} finally {
+			frl_is_already_running( __METHOD__, true );
 		}
-
-		$stats = self::delete_transients_from_db( $prefix );
-
-		// Clear the runtime static cache used by frl_get_transient/frl_set_transient
-		$runtime_transient_cache = &frl_transients_static_cache();
-		if ( $group === null ) {
-			$runtime_transient_cache     = array();
-			$stats['runtime_transients'] = 'all';
-			// Also clear 'all_transients' key cache
-			// which stores the result of frl_get_all_plugin_transients().
-			self::clear_group_with_dependencies( 'staticdata', 'all_transients' );
-		} else {
-			// For specific $group DB deletions, frl_transients_static_cache() (global static) is not cleared here.
-			// Individual frl_delete_transient() calls manage their entries.
-			$stats['runtime_transients'] = 'group ' . $group . ' DB clear; frl_transients_static_cache() not reset for subgroup';
-		}
-
-		frl_is_already_running( __METHOD__, true );
-		return $stats;
 	}
 
 	/**

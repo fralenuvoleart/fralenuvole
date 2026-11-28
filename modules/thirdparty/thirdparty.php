@@ -65,8 +65,6 @@ function frl_thirdparty_autoptimize_absolute_css_urls( $url ) {
 	return 'https:' . $url;
 }
 
-add_filter( 'autoptimize_filter_css_fixurl_newurl', 'frl_thirdparty_autoptimize_absolute_css_urls', 10, 1 );
-
 /**
  * Enqueue thirdparty-specific styles and scripts
  */

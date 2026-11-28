@@ -292,7 +292,8 @@ function frl_auto_backup_on_upgrade(): void {
 		return;
 	}
 
-	$backups_dir = FRL_DIR_PATH . 'backups';
+	$uploads     = function_exists( 'frl_get_uploads_location' ) ? frl_get_uploads_location( 'backups' ) : null;
+	$backups_dir = ( is_array( $uploads ) && ! empty( $uploads['dir'] ) ) ? $uploads['dir'] : ( FRL_DIR_PATH . 'backups' );
 
 	if ( ! is_dir( $backups_dir ) ) {
 		if ( ! wp_mkdir_p( $backups_dir ) ) {
@@ -370,7 +371,6 @@ function frl_deactivate_plugin(): void {
 
 	// An absent option makes WP_Rewrite::wp_rewrite_rules() regenerate lazily without our rules.
 	delete_option( 'rewrite_rules' );
-	wp_clear_scheduled_hook( 'frl_daily_cache_cleanup' );
 	wp_clear_scheduled_hook( 'frl_flush_pending_rewrite_rules' );
 	wp_clear_scheduled_hook( 'frl_flush_rewrite_rules' );
 }
@@ -401,7 +401,6 @@ function frl_uninstall_plugin(): void {
 
 	// An absent option makes WP_Rewrite::wp_rewrite_rules() regenerate lazily without our rules.
 	delete_option( 'rewrite_rules' );
-	wp_clear_scheduled_hook( 'frl_daily_cache_cleanup' );
 	wp_clear_scheduled_hook( 'frl_flush_pending_rewrite_rules' );
 	wp_clear_scheduled_hook( 'frl_flush_rewrite_rules' );
 }

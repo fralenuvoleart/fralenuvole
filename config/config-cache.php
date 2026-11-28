@@ -150,8 +150,5 @@ const FRL_CACHE_PRELOAD_BACKEND_GROUPS = array(
 
 const FRL_CACHE_RUNTIME_MAX_ITEMS = 1000;
 
-// Lock TTL for atomic operations
-const FRL_CACHE_LOCK_TTL = 2;
-
 // Maximum number of transients to fetch per group in admin UI (/2 for transients timeout)
 const FRL_CACHE_MAX_TRANSIENTS_PER_GROUP = 50;

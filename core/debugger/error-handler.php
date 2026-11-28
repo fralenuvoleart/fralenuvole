@@ -110,8 +110,10 @@ function frl_errors_handle_error( $errlevel, $errstring, $errfile, $errline ): b
 		return false;
 	}
 
-	// Fatal errors must not be swallowed: let PHP halt after logging.
-	$is_fatal = (bool) ( $errlevel & ( E_USER_ERROR | E_RECOVERABLE_ERROR ) );
+	// Fatal errors must not be swallowed: let PHP log once and halt.
+	if ( (bool) ( $errlevel & E_RECOVERABLE_ERROR ) ) {
+		return false;
+	}
 
 	// Cache detailed log messages to avoid repeated processing
 	static $detailed_log_cache = array();
@@ -122,7 +124,7 @@ function frl_errors_handle_error( $errlevel, $errstring, $errfile, $errline ): b
 		if ( null !== $detailed_log_cache[ $error_signature ] ) {
 			error_log( $detailed_log_cache[ $error_signature ] );
 		}
-		return ! $is_fatal;
+		return true;
 	}
 
 	// Prevent recursion if an error occurs within the handler.
@@ -165,14 +167,14 @@ function frl_errors_handle_error( $errlevel, $errstring, $errfile, $errline ): b
 		if ( frl_get_option( 'error_reporting_plugin', false ) ) {
 			if ( ! empty( $errfile ) && ! str_contains( $errfile, FRL_DIR_PATH ) ) {
 				$detailed_log_cache[ $error_signature ] = null;
-				return ! $is_fatal;
+				return true;
 			}
 		}
 
 		// Suppress based on custom rules (cached as null).
 		if ( frl_errors_is_suppression_match( $errstring ) ) {
 			$detailed_log_cache[ $error_signature ] = null;
-			return ! $is_fatal;
+			return true;
 		}
 
 		// Determine error label
@@ -190,7 +192,6 @@ function frl_errors_handle_error( $errlevel, $errstring, $errfile, $errline ): b
 			case E_USER_DEPRECATED:
 				$label = 'PHP Deprecated: ';
 				break;
-			case E_USER_ERROR:
 			case E_ERROR:
 				$label = 'PHP Fatal error: ';
 				break;
@@ -216,7 +217,7 @@ function frl_errors_handle_error( $errlevel, $errstring, $errfile, $errline ): b
 
 		$detailed_log_cache[ $error_signature ] = $line;
 		error_log( $line );
-		return ! $is_fatal;
+		return true;
 	} finally {
 		$is_handling_error = false;
 	}
