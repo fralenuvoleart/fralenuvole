@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Checks if an operation is a duplicate based on a transient lock.
+ * Checks if an operation is a duplicate using an atomic lock (wp_cache_add or add_option).
  *
  * @param string $key      Unique identifier for the operation.
  * @param int    $interval Lock duration in seconds (default 60).
@@ -15,14 +15,45 @@ function frl_is_duplicate_operation( string $key, int $interval = 60 ): bool {
 		return false;
 	}
 
-	$transient_key = 'dedup_' . md5( $key );
+	$hash = md5( $key );
 
-	if ( frl_get_transient( $transient_key ) ) {
-		return true; // It's a duplicate, block it
+	if ( function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache() && function_exists( 'wp_cache_add' ) ) {
+		return ! wp_cache_add( 'dedup_' . $hash, time(), 'frl_webhook_dedup', $interval );
 	}
 
-	frl_set_transient( $transient_key, true, $interval );
-	return false; // Not a duplicate, proceed and lock
+	$option_name = '_frl_wh_dedup_' . $hash;
+	$expires_at  = time() + $interval;
+
+	if ( add_option( $option_name, $expires_at, '', false ) ) {
+		return false;
+	}
+
+	$existing = (int) get_option( $option_name, 0 );
+	if ( $existing > time() ) {
+		return true;
+	}
+
+	// Expired lock row: replace atomically.
+	delete_option( $option_name );
+	return ! add_option( $option_name, $expires_at, '', false );
+}
+
+/**
+ * Release a dedup lock acquired by frl_is_duplicate_operation().
+ *
+ * @param string $key Unique operation key.
+ * @return void
+ */
+function frl_release_dedup_lock( string $key ): void {
+	if ( '' === $key ) {
+		return;
+	}
+	$hash = md5( $key );
+	if ( function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache() && function_exists( 'wp_cache_delete' ) ) {
+		wp_cache_delete( 'dedup_' . $hash, 'frl_webhook_dedup' );
+		return;
+	}
+	delete_option( '_frl_wh_dedup_' . $hash );
 }
 
 /**
@@ -60,7 +91,7 @@ function frl_send_webhook_async( string $url, array $data, ?string $dedup_key = 
 	);
 	if ( false === $scheduled ) {
 		if ( $dedup_key !== null && $dedup_key !== '' ) {
-			frl_delete_transient( 'dedup_' . md5( $dedup_key ) );
+			frl_release_dedup_lock( $dedup_key );
 		}
 		frl_log( 'WEBHOOK ERROR: frl_send_webhook_async() — wp_schedule_single_event failed' );
 		return false;
@@ -96,13 +127,34 @@ function frl_webhook_dispatch_handler( array $args ): void {
 	}
 
 	if ( $attempt >= FRL_WEBHOOK_RETRY['max_attempts'] ) {
+		// Persist failed payload in a bounded non-autoloaded dead-letter option (last 50) for replay.
+		$dead_letter   = get_option( '_frl_webhook_failed', array() );
+		$dead_letter   = is_array( $dead_letter ) ? $dead_letter : array();
+		$dead_letter[] = array(
+			'uuid'      => $uuid,
+			'url'       => $url,
+			'data'      => $data,
+			'attempts'  => $attempt + 1,
+			'error'     => $result['error'] ?? ( 'HTTP ' . ( $result['http_code'] ?? 0 ) ),
+			'failed_at' => gmdate( 'c' ),
+		);
+		if ( count( $dead_letter ) > 50 ) {
+			$dead_letter = array_slice( $dead_letter, -50 );
+		}
+		update_option( '_frl_webhook_failed', $dead_letter, false );
+
 		frl_log(
-			'WEBHOOK ERROR: giving up after {attempts} attempt(s) for {url}',
+			'WEBHOOK ERROR: giving up after {attempts} attempt(s) for {url} (stored in _frl_webhook_failed)',
 			array(
 				'attempts' => $attempt + 1,
 				'url'      => $url,
 			)
 		);
+		if ( function_exists( 'frl_email_error_notification' ) && function_exists( 'frl_get_option' ) && frl_get_option( 'error_reporting_email' ) ) {
+			frl_email_error_notification(
+				sprintf( 'Webhook permanently failed after %d attempts for %s (UUID: %s). Payload saved in _frl_webhook_failed.', $attempt + 1, $url, $uuid )
+			);
+		}
 		return;
 	}
 

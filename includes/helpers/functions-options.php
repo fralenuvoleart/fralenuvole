@@ -132,13 +132,11 @@ function frl_update_option( $key, $value_param, $clear_cache = true, $autoload_p
 	// Strip stale anonymous closures from prior writes to the same key in this request.
 	// Without this, multiple frl_update_option() calls accumulate priority-9999 filters
 	// returning old values, overriding the latest write. Closures are anonymous and cannot
-	// be referenced by name for targeted remove_filter(). This also removes any
-	// third-party pre_option_frl_* filter; the frl_ namespace makes that collision unlikely.
-	remove_all_filters( 'pre_option_' . $prefixed_key );
+	// WP's update_option() refreshes its own alloptions/options cache for native get_option().
 	$result = update_option( $prefixed_key, $normalized_value, $autoload );
 
 	if ( $result !== false ) {
-		// Write-through: frl_get_option() must see this value even when $clear_cache is false.
+		// Write-through: frl_get_option() sees this value even when $clear_cache is false.
 		$written_values         = &frl_option_written_values();
 		$written_values[ $key ] = $normalized_value;
 	}
@@ -155,15 +153,6 @@ function frl_update_option( $key, $value_param, $clear_cache = true, $autoload_p
 			frl_cache_clear_keys( 'html', array( 'footer_html_user', 'footer_html_visitor' ) );
 		}
 	}
-
-	add_filter(
-		'pre_option_' . $prefixed_key,
-		function () use ( $normalized_value ) {
-			return $normalized_value;
-		},
-		9999,
-		1
-	);
 
 	return $result;
 }

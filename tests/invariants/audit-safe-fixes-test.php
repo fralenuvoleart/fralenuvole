@@ -508,4 +508,27 @@ frl_test_ok(
 	'M8: per-read LRU removed and $loaded_groups acts as negative cache for preloaded transient groups'
 );
 
+// 32. M5, M7, M9: post-version meta keys, single option write-through + autoload no, atomic webhook dedup + dead-letter.
+$ft_src = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'core/translator/field-translator.php' );
+frl_test_ok(
+	str_contains( $ft_src, 'frl_get_post_cache_version( $object_id )' ) &&
+	str_contains( $ft_src, "'post' !== \$meta_type && \$is_cache_miss" ),
+	'M5: translated post meta keys use _frl_post_version and skip shutdown tracking queue'
+);
+$opt_src = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'includes/helpers/functions-options.php' );
+$mod_src = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'includes/helpers/functions-modules.php' );
+frl_test_ok(
+	! str_contains( $opt_src, "remove_all_filters( 'pre_option_'" ) &&
+	str_contains( $mod_src, "frl_normalize_autoload( 'no' )" ) &&
+	str_contains( $mod_src, "\$option_config['autoload'] ?? 'no'" ),
+	'M7: duplicate pre_option closure write-through removed and module options default autoload to no'
+);
+$wh_src = (string) file_get_contents( FRL_TEST_PLUGIN_DIR . 'includes/helpers/functions-webhook.php' );
+frl_test_ok(
+	str_contains( $wh_src, "wp_cache_add( 'dedup_'" ) &&
+	str_contains( $wh_src, "add_option( \$option_name, \$expires_at, '', false )" ) &&
+	str_contains( $wh_src, '_frl_webhook_failed' ),
+	'M9: webhook dedup uses atomic wp_cache_add/add_option lock and persists failed payloads to _frl_webhook_failed'
+);
+
 frl_test_done();

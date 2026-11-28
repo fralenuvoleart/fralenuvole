@@ -624,9 +624,13 @@ function frl_translator_get_cached_meta( string $meta_type, mixed $value, int $o
 		return $value;
 	}
 
-	$version       = frl_get_option( 'translation_version' ) ?: 1;
-	$cache_key     = "translation_{$meta_type}meta_{$object_id}_{$meta_key}_{$version}";
-	$is_cache_miss = false;
+	$version = frl_get_option( 'translation_version' ) ?: 1;
+	// Post meta uses _frl_post_version (auto-invalidated on save_post) to avoid shutdown RMW tracking races.
+	$post_ver_suffix = ( 'post' === $meta_type && function_exists( 'frl_get_post_cache_version' ) )
+		? '_v' . frl_get_post_cache_version( $object_id )
+		: '';
+	$cache_key       = "translation_{$meta_type}meta_{$object_id}_{$meta_key}_{$version}{$post_ver_suffix}";
+	$is_cache_miss   = false;
 
 	$translated_meta = frl_cache_remember(
 		'metafields',
@@ -643,8 +647,8 @@ function frl_translator_get_cached_meta( string $meta_type, mixed $value, int $o
 		)
 	);
 
-	// Track only when a non-null cacheable value was actually stored.
-	if ( $is_cache_miss && null !== $translated_meta ) {
+	// Track only non-post types (term/user); posts auto-invalidate via _frl_post_version.
+	if ( 'post' !== $meta_type && $is_cache_miss && null !== $translated_meta ) {
 		frl_translator_track_cached_meta( $meta_type, $object_id, $meta_key );
 	}
 

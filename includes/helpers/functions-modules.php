@@ -94,11 +94,11 @@ function frl_modules_load_options_defaults() {
 				// $module_info = $data['info']; // Available if needed
 				$module_config_options = $data['fields'];
 
-				// Add standard module enable/disable option for this module
+				// Add standard module enable/disable option for this module (opt-in autoload policy).
 				$option_key_toggle                       = 'module_' . $module_key;
 				$computed_defaults[ $option_key_toggle ] = array(
 					'value'    => frl_normalize_option( 0, 'checkbox' ),
-					'autoload' => frl_normalize_autoload( 'yes' ),
+					'autoload' => frl_normalize_autoload( 'no' ),
 					'type'     => 'checkbox',
 				);
 
@@ -111,7 +111,7 @@ function frl_modules_load_options_defaults() {
 					$field_type    = $option_config['type'];
 					$field_default = $option_config['default'] ?? null;
 					$field_default = frl_normalize_option( $field_default, $field_type );
-					$autoload      = frl_normalize_autoload( $option_config['autoload'] ?? 'yes' );
+					$autoload      = frl_normalize_autoload( $option_config['autoload'] ?? 'no' );
 
 					$computed_defaults[ $option_key ] = array(
 						'value'    => $field_default,
