@@ -20,9 +20,9 @@
  * - Other languages without subdomain mapping → unchanged
  *
  * ### On a mapped subdomain (e.g., ru.pbservices.ge):
- * - The `pll_default_language` filter (p1) tells Polylang that RU is the default
- *   language. Polylang naturally hides the language prefix for the default language,
- *   generating clean URLs: `ru.pbservices.ge/post-slug/` — zero str_replace needed.
+ * - `sync_default_lang()` (on `frl_environment_before_wp_options`) writes RU into the
+ *   subdomain's `polylang` DB option, and `filter_pll_get_current_language()` filters
+ *   `pll_get_current_language` to RU so Polylang generates clean URLs: `ru.pbservices.ge/post-slug/`.
  * - Cross-language content (EN, IT, AR) → swapped to primary main domain with correct prefix
  * - `template_redirect` (p5) 301-redirects non-target-language content to main domain
  *

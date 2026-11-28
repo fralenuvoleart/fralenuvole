@@ -730,38 +730,6 @@ final class Frl_Translation_Service {
 	}
 
 	/**
-	 * Detect language for a specific post ID.
-	 *
-	 * @param int $post_id Post ID.
-	 * @return string
-	 */
-	private function detect_post_language( int $post_id ): string {
-		$lang = $this->adapter->get_post_language( $post_id );
-		if ( $lang ) {
-			return $lang;
-		}
-
-		// Fallback to global language
-		return $this->get_language();
-	}
-
-	/**
-	 * Detect language for a specific term ID.
-	 *
-	 * @param int $term_id Term ID.
-	 * @return string
-	 */
-	private function detect_term_language( int $term_id ): string {
-		$lang = $this->adapter->get_term_language( $term_id );
-		if ( $lang ) {
-			return $lang;
-		}
-
-		// Fallback to global language
-		return $this->get_language();
-	}
-
-	/**
 	 * Get the home URL for the current or specified language.
 	 *
 	 * @param string|null $language Optional target language code.

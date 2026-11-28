@@ -148,7 +148,7 @@ const FRL_CACHE_PRELOAD_BACKEND_GROUPS = array(
 	'admin',        // Admin metadata
 );
 
-const FRL_CACHE_RUNTIME_MAX_ITEMS = 1000;
+const FRL_CACHE_RUNTIME_MAX_ITEMS = 4096;
 
 // Maximum number of transients to fetch per group in admin UI (/2 for transients timeout)
 const FRL_CACHE_MAX_TRANSIENTS_PER_GROUP = 50;

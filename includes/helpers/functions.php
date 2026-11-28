@@ -100,11 +100,7 @@ function frl_name( $name_prefix = '' ) {
 }
 
 /**
- * Retrieves the current user object with static and persistent caching.
- *
- * Handles early WordPress loading stages by returning a dummy user (not stored) if
- * wp_get_current_user is not yet available. Requests without a logged-in cookie
- * (anonymous, WP-CLI --user, app passwords, cron) return wp_get_current_user() directly.
+ * Retrieves the current user object via wp_get_current_user() (returns a dummy user before plugins_loaded).
  *
  * @return WP_User The current user object (ID=0 if not logged in).
  */
@@ -259,7 +255,7 @@ function frl_get_featured_image_size( $post ) {
 	// Determine base size: 'large' for posts, 'full' for other post types
 	$default_size = ( $post->post_type === 'post' ) ? 'large' : 'full';
 
-	// Apply the same filter used in preload function
+	// Allow filtering the featured image size (also invoked by frl_preload_featured_image()).
 	return apply_filters( 'preload_post_thumbnail_image_size', $default_size, $post );
 }
 

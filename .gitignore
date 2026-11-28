@@ -12,3 +12,6 @@
 
 # Site-specific smoke list (template: tests/smoke-urls.example.txt)
 /tests/smoke-urls.txt
+
+# Agent scratch/tracking files
+.pi/

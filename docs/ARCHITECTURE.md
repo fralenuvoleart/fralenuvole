@@ -91,7 +91,7 @@ See `docs/PLUGIN-HOOKS.md` for the full priority table and the reasoning behind 
 
 | Subsystem | Reference | Summary |
 |---|---|---|
-| Cache Manager | `docs/CORE-CACHE.md` | Unified multi-backend cache with LRU runtime tier, dependency cascading, language-aware keys, composite operation orchestrator |
+| Cache Manager | `docs/CORE-CACHE.md` | Unified multi-backend cache with flat runtime tier (4096 cap), O(1) generation-counter purges, dependency cascading, language-aware keys, composite operation orchestrator |
 | Environment Manager | `docs/CORE-ENVIRONMENT.md` | Domain→environment mapping that auto-applies WP options, plugin options, and plugin/module activation state |
 | Rewriter | `docs/CORE-REWRITER.md` | Feature-based URL rewriting (multilingual CPT slugs, taxonomy/CPT base removal) with priority-ordered, self-registering features |
 | Translator | `docs/CORE-TRANSLATOR.md` | Adapter-pattern translation service (Polylang implemented, WPML-ready). Block tokens, field translation, pattern-based caching |
@@ -151,7 +151,7 @@ All admin actions are capability-gated via `frl_has_access()` and nonce-verified
 
 ## Performance Profile
 
-**Frontend, warm cache:** Zero database queries for anything this plugin controls — consequence of layered caching (static array → runtime LRU → persistent cache). On a functional object cache the persistent tier warms lazily on first access; `auto_preload()`'s batched preload only does real work on the transient (no-object-cache) path.
+**Frontend, warm cache:** Zero database queries for anything this plugin controls — consequence of layered caching (static array → flat runtime cache → persistent cache). On a functional object cache the persistent tier warms lazily on first access; `auto_preload()`'s batched preload only does real work on the transient (no-object-cache) path.
 
 **Admin "Hard Reset":** Can take several seconds — expected cost of chaining `purge_all()` + `clear_transients()` + `flush_rewrite_rules(true)`. Paid only on explicit admin request, never on visitor-facing pages.
 

@@ -87,7 +87,7 @@ function frl_send_webhook_async( string $url, array $data, ?string $dedup_key = 
 	}
 
 	// _frl_uuid is always a unique UUID to defeat WP-Cron's 10-minute dedup.
-	// The caller's $dedup_key (if any) was already checked above via transient.
+	// The caller's $dedup_key (if any) was already checked above via atomic dedup lock.
 	// Mixing a deterministic dedup_key into _frl_uuid would cause wp_schedule_single_event
 	// to return false when the transient expires but WP-Cron still has the old event queued.
 	$_frl_uuid = wp_generate_uuid4();
@@ -256,6 +256,7 @@ function frl_send_webhook( string $url, array $data, ?string $dedup_key = null, 
 		$url,
 		array(
 			'timeout'     => $timeout,
+			'redirection' => 0,
 			'headers'     => array(
 				'Accept'       => 'application/json',
 				'Content-Type' => 'application/json',

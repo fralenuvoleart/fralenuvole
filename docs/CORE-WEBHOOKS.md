@@ -16,7 +16,7 @@ $result = frl_send_webhook('https://example.com/webhook', ['Name' => 'John']);
 // ['success' => true, 'http_code' => 200, 'error' => null]
 ```
 
-Returns `{success: bool, http_code: int, error: ?string}`. Logs via `frl_log()` on invalid URL, JSON encode failure, cURL error, or non-2xx response. Optional `$dedup_key` prevents duplicate dispatches within the interval window.
+Returns `{success: bool, http_code: int, error: ?string}`. Logs via `frl_log()` on invalid URL, JSON encode failure, HTTP error, or non-2xx response. Optional `$dedup_key` prevents duplicate dispatches within the interval window (atomic `wp_cache_add` / `add_option` lock).
 
 ### `frl_send_webhook_async( string $url, array $data, ?string $dedup_key = null, int $dedup_interval = 60 ): bool`
 
@@ -24,14 +24,14 @@ Fire-and-forget via WP-Cron. Schedules a single `frl_webhook_dispatch` cron even
 
 ## Cron Handler
 
-`frl_webhook_dispatch_handler()` processes the `frl_webhook_dispatch` action. On failure, retries with backoff up to [`FRL_WEBHOOK_RETRY['max_attempts']`](config/config-base.php:88) (3 attempts, delays: 60s, 300s, 900s).
+`frl_webhook_dispatch_handler()` processes the `frl_webhook_dispatch` action. On failure, retries with backoff up to [`FRL_WEBHOOK_RETRY['max_attempts']`](config/config-base.php:96) (3 attempts, delays: 60s, 300s, 900s). Permanently failed payloads are stored in `_frl_webhook_failed` (last 50).
 
-## cURL Configuration
+## HTTP Configuration (`wp_remote_post`)
 
 | Setting | Value |
 |---------|-------|
 | Timeout | 15s |
-| Connect timeout | 5s |
+| Redirection | `0` (no redirects followed) |
 | Headers | `Accept: application/json`, `Content-Type: application/json` |
 | Method | POST |
 | NOSIGNAL | Enabled |

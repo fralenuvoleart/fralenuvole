@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Core cache manager: runtime (LRU), persistent (object cache/transients),
+ * Core cache manager: flat runtime cache, persistent (object cache/transients),
  * batch loading and dependency cascading.
  */
 
@@ -34,7 +34,7 @@ class Frl_Cache_Manager {
 	public static array $loaded_groups = array(); // Tracks which groups have been fully loaded this request
 
 	/** Safety cap on per-request runtime cache entries (O(1) reset for long CLI/cron jobs). */
-	private static int $max_runtime_items = 4096;
+	private static int $max_runtime_items = FRL_CACHE_RUNTIME_MAX_ITEMS;
 
 	/** Per-request memo of object-cache generation counters (group => int). */
 	private static array $group_generations = array();
@@ -273,11 +273,16 @@ class Frl_Cache_Manager {
 
 		$gen = wp_cache_get( $group, self::GENERATION_GROUP );
 		if ( ! is_numeric( $gen ) || (int) $gen < 1 ) {
-			wp_cache_add( $group, 1, self::GENERATION_GROUP, 0 );
+			// Seed from time() so an evicted counter never resets to 1 and resurrects stale keys.
+			$seed = max( 1, time() );
+			wp_cache_add( $group, $seed, self::GENERATION_GROUP, 0 );
 			$gen = wp_cache_get( $group, self::GENERATION_GROUP );
+			if ( ! is_numeric( $gen ) || (int) $gen < 1 ) {
+				$gen = $seed;
+			}
 		}
 
-		self::$group_generations[ $group ] = ( is_numeric( $gen ) && (int) $gen >= 1 ) ? (int) $gen : 1;
+		self::$group_generations[ $group ] = (int) $gen;
 		return self::$group_generations[ $group ];
 	}
 
@@ -293,8 +298,8 @@ class Frl_Cache_Manager {
 			$stored  = wp_cache_get( $group, self::GENERATION_GROUP );
 			$current = isset( self::$group_generations[ $group ] )
 				? self::$group_generations[ $group ]
-				: ( ( is_numeric( $stored ) && (int) $stored >= 1 ) ? (int) $stored : 1 );
-			$next    = $current + 1;
+				: ( ( is_numeric( $stored ) && (int) $stored >= 1 ) ? (int) $stored : 0 );
+			$next    = max( $current + 1, time() );
 			wp_cache_set( $group, $next, self::GENERATION_GROUP, 0 );
 		}
 

@@ -218,9 +218,6 @@ function frl_rename_plugin_option( $old_key, $new_key ): void {
 }
 
 /**
-	* Automatically backs up plugin settings when a version upgrade is detected.
- *
-/**
  * Run upgrade migrations, backup, and version bump when plugin_version is older than FRL_VERSION.
  *
  * Compares the first 3 version segments (major.minor.patch) and guards concurrent runs
@@ -414,8 +411,7 @@ function frl_uninstall_plugin(): void {
  * Action chain (once wp_loaded has fired):
  *   1. update_option_permalink_structure → triggers:
  *        - Fralenuvole: Frl_Rewriter::on_permalink_structure_update() [class-rewriter.php]
- *          → clears options cache (→ rewriter → permalinks)
- *          → deletes exclusion patterns transient
+ *          → in direct mode, calls invalidate_rewriter_caches() (rewriter group + exclusion transient)
  *          → does not schedule a flush: this function regenerates below
  *        - Polylang: clean_languages_cache() [polylang/src/model.php]
  *          → ensures fresh language data during rule regeneration

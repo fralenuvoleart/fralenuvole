@@ -14,7 +14,7 @@ Helper Functions  ───  Gate-keeper ─── Frl_Cache_Manager
  clear)                               ┌────┼────────────┐
                                       ▼    ▼            ▼
                                   Runtime  Object     Transients
-                                  (LRU)    Cache      (options
+                                  (flat)   Cache      (options
                                            (wp_cache)  table)
                                       │
                                       ▼
@@ -39,9 +39,8 @@ In `includes/bootstrap.php`:
 
 | File | Role |
 |---|---|
-| `core/cache/class-cache-manager.php` | Core engine: persistent get/set/delete, dependency cascading, purge operations, atomic clearing. Uses three traits. |
-| `core/cache/trait-cache-lru.php` | Runtime LRU tracking/eviction (`set_runtime()`, `get_runtime()`, `remove_runtime_item()`) |
-| `core/cache/trait-cache-batch.php` | Bulk DB operations (`batch_preload_transients()`, `execute_with_transaction()`, `safe_batch_delete_transients()`) |
+| `core/cache/class-cache-manager.php` | Core engine: flat runtime cache, persistent get/set/delete, O(1) generation-counter purges, dependency cascading. Uses two traits. |
+| `core/cache/trait-cache-batch.php` | Bulk DB operations (`batch_preload_transients()`) |
 | `core/cache/trait-cache-diagnostics.php` | Object-cache provider detection and config introspection |
 | `core/cache/class-cache-operations.php` | Orchestrator: multi-step composite operations with lifecycle hooks |
 | `core/cache/cache-cleanup.php` | WordPress event hooks for automatic cache invalidation |
@@ -102,7 +101,7 @@ staticdata    → adminui
 
 ### Runtime Limit
 
-`FRL_CACHE_RUNTIME_MAX_ITEMS = 1000` — max items in per-request LRU cache.
+`FRL_CACHE_RUNTIME_MAX_ITEMS = 4096` — safety cap on per-request runtime cache entries (O(1) reset if exceeded).
 
 ### Single-Site Scope
 
@@ -112,14 +111,14 @@ Cache keys are intentionally **not** blog-scoped — no `get_current_blog_id()` 
 
 `Frl_Cache_Manager` is a fully static class providing all cache operations across three storage tiers.
 
-### Runtime LRU Cache
+### Flat Runtime Cache
 
-Per-request in-memory caching with LRU eviction. When the runtime cache exceeds `$max_runtime_items`, the least recently used item is evicted.
+Per-request in-memory associative array with a 4,096-entry O(1) safety reset (no per-read LRU mutation). `$loaded_groups[$group]` acts as a negative cache for preloaded transient groups.
 
-**Key methods** (LRU methods in `Frl_Cache_Lru_Trait`):
-- `set_runtime()` — stores value, updates group index and LRU order, prunes if over limit
-- `get_runtime()` — returns value, moves key to MRU position
-- `remove_runtime_item()` — removes from storage, LRU tracking, and group index
+**Key methods:**
+- `set_runtime()` — stores value, updates group index, resets runtime state if over `FRL_CACHE_RUNTIME_MAX_ITEMS`
+- `get_runtime()` — O(1) lookup with zero array mutations
+- `remove_runtime_item()` — removes from storage and group index
 - `purge_group_runtime()` — clears all runtime keys for a group at once
 
 ### Persistent Cache
@@ -162,19 +161,21 @@ A provider is "effectively functional" only if its plugin is active AND detectio
 | Light | `purge_light()` | All groups except heavy | No | Skipped |
 | All | `purge_all()` | All groups | No | Cleared |
 
-**`purge_all()`:** Resets runtime state, batch-deletes plugin transients from DB (if transient fallback), iterates all groups with `include_dependencies=false` (every group is cleared explicitly, so no cascade is needed). Wrapped in `with_auth_preservation()`. On Redis, all groups are storage-flushed in ONE keyspace scan first (`flush_groups_redis()`), and the per-group loop skips storage via the `$storage_batch_flushed` map.
+**`purge_all()`:** Resets runtime state, batch-deletes plugin transients from DB (if transient fallback), and iterates all groups with `include_dependencies=false` (each group bumps its O(1) generation counter on object cache).
 
-**`purge_light()`:** Iterates all groups skipping `FRL_CACHE_HEAVY_GROUPS`, clears each WITHOUT dependencies, and returns `object_cache`/`transients` counters (the admin notice reads them). Uses the same single-scan Redis batch for the light groups.
+**`purge_light()`:** Iterates all groups skipping `FRL_CACHE_HEAVY_GROUPS`, clears each WITHOUT dependencies, and returns `object_cache`/`transients` counters (the admin notice reads them).
 
-**`purge_groups(array $groups)`:** Generic multi-group batch (helper: `frl_cache_clear_groups()`). One Redis scan for K groups; per-group fallback on other backends. Used by `action_clear_scripts_tags`.
+**`purge_groups(array $groups)`:** Generic multi-group batch (helper: `frl_cache_clear_groups()`). Bumps each group's generation counter in O(1) on object cache; per-group transient delete fallback. Used by `action_clear_scripts_tags`.
 
 ### Race Condition Prevention
 
 `remember()` is a plain cache-aside with **no stampede lock**. An earlier `wp_cache_add()` short-TTL lock was removed: with a single attempt it never serialized concurrent misses (a failed lock fell straight through to generation) while costing two object-cache round-trips per miss. All `remember()` callbacks are idempotent reads, so concurrent double-execution during a rare race window wastes CPU but cannot corrupt data. Do not re-add a lock without a real wait-and-recheck loop.
 
-### Auth Preservation
+### Clearing Behavior Reference
 
-`with_auth_preservation()` snapshots and restores the current user's auth cookie around cache operations, preventing unexpected logouts during cache maintenance. Used by `purge_all()`.
+### Full-Group Clear
+
+`frl_cache_clear('options')` — checks `$groups_cleared` dedup, bumps the group generation counter (or deletes DB transients) and clears runtime storage, resets the plugin's `frl_get_option` static cache, and cascades to dependencies. It deliberately does **not** clear WordPress's own `alloptions` cache (that would force a full autoloaded-options reload site-wide).
 
 ## Frl_Cache_Operations — Orchestrator
 
@@ -267,7 +268,7 @@ frl_cache_clear($group, $key, $include_dependencies)
 
 ### Full-Group Clear
 
-`frl_cache_clear('options')` — checks `$groups_cleared` dedup, purges persistent + runtime storage, resets the plugin's `frl_get_option` static cache, cascades to dependencies. It deliberately does **not** clear WordPress's own `alloptions` cache (that would force a full autoloaded-options reload site-wide), and it does **not** remove `pre_option_frl_*` filters — those are managed per-write by `frl_update_option()`.
+`frl_cache_clear('options')` — checks `$groups_cleared` dedup, bumps the group generation counter (or deletes DB transients) and clears runtime storage, resets the plugin's `frl_get_option` static cache, and cascades to dependencies. It deliberately does **not** clear WordPress's own `alloptions` cache (that would force a full autoloaded-options reload site-wide).
 
 ### Alloptions Cache Clear (Action)
 
@@ -286,23 +287,20 @@ Four tiers:
 ### Write path (`frl_update_option()`)
 
 ```php
-remove_all_filters('pre_option_' . $prefixed_key);
 $result = update_option($prefixed_key, $normalized_value, $autoload);
+// Records $normalized_value in frl_option_written_values() for same-request frl_get_option() reads.
 frl_cache_clear('options', 'all_options', false);  // single-key clear, no cascade
-add_filter('pre_option_' . $prefixed_key, fn() => $normalized_value, 9999, 1);
 ```
 
-- `remove_all_filters()` prevents stale anonymous closure stacking on repeated writes
-- `pre_option_` filter at priority 9999 guarantees native `get_option('frl_x')` calls from other code see the fresh value immediately
-- Scoped strictly to `pre_option_frl_*` — never affects other plugins
+- `update_option()` refreshes WordPress's own `alloptions`/`options` cache for native `get_option()`
+- `frl_option_written_values()` ensures `frl_get_option()` sees the fresh value even when `$clear_cache` is false
 
 ## Performance Considerations
 
-- **Frontend, warm cache:** Zero DB queries for anything this plugin controls — consequence of layered caching (static array → runtime LRU → persistent cache → batched preload)
-- **`auto_preload()`** runs on every non-AJAX request. On transient-only sites it batches the preload groups into a single DB query; on a functional object cache it early-returns (keys cannot be enumerated per group), so groups warm lazily instead
-- **`purge_all()`** performs a single batch transient deletion, then skips per-group deletion via `$transients_batch_deleted` flag
-- **Multi-group purges on Redis cost ONE keyspace scan** — `flush_groups_redis()` runs a single Lua `SCAN` with one pattern per group (`UNLINK` on Redis ≥ 4), instead of the drop-in's one full `SCAN` per `wp_cache_flush_group()` call; `$storage_batch_flushed` skips already-flushed groups in the per-group loop. Falls back to per-group flushes on non-Redis backends
-- **Dependency cascades are batched too** — a top-level `clear_group_with_dependencies()` call (e.g. `frl_cache_clear('options')` on every settings save) flushes the entire dependency closure in one scan via `get_dependency_closure()` + a `$cascade_depth` guard; recursive cascade calls skip storage
+- **Frontend, warm cache:** Zero DB queries for anything this plugin controls — consequence of layered caching (static array → flat runtime cache → persistent cache → batched preload)
+- **`auto_preload()`** runs on every non-AJAX request. On transient-only sites it batches the preload groups into a single DB query and uses `$loaded_groups` as a negative cache; on a functional object cache it early-returns, so groups warm lazily instead
+- **`purge_all()`** performs a single batch transient deletion on DB-transient sites, then skips per-group deletion via `$transients_batch_deleted` flag
+- **Object-cache group purges are O(1)** — `purge_group_storage()` bumps a per-group generation counter in `frl_cache_gen` (seeded from `time()`), never running a blocking Redis Lua `SCAN`. Admin Cache Dashboard counts/sizes use non-blocking chunked `scan()` (`COUNT 500`)
 - **Provider detection** is cached in a core transient with `WEEK_IN_SECONDS` TTL
 - **Admin "Hard Reset"** can take several seconds — this is expected: it chains `purge_all()` + `clear_transients()` + `flush_rewrite_rules(true)`. The cost is paid only on explicit admin request, never on visitor-facing pages
 

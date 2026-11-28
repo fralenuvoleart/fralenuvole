@@ -310,9 +310,9 @@ final class Frl_Rewriter implements Frl_Rewriter_Interface {
 	 * Pre-populate permalink cache for ACF relationship objects.
 	 *
 	 * Calling get_permalink() for each post is sufficient: it fires the post_type_link
-	 * filter which invokes transform_url(), which caches the transformed result via
-	 * frl_cache_remember. No explicit transform_url() call is needed here — doing so
-	 * would transform an already-transformed URL a second time, corrupting the cache.
+	 * filter which invokes transform_url() and populates its per-request static memo.
+	 * No explicit transform_url() call is needed here — doing so would transform an
+	 * already-transformed URL a second time.
 	 *
 	 * @param array $posts Array of WP_Post objects from ACF relationship fields
 	 * @return void
@@ -328,8 +328,7 @@ final class Frl_Rewriter implements Frl_Rewriter_Interface {
 			}
 
 			// get_permalink() fires post_type_link → filter_post_link() → transform_url(),
-			// which internally uses frl_cache_remember to store the result. A subsequent
-			// call in the same request for the same post will return the cached value.
+			// populating its per-request static memo so later calls in this request hit memory.
 			get_permalink( $post );
 		}
 	}
