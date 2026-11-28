@@ -64,10 +64,9 @@ Practical consequence: a checkbox option reads back as `'1'`/`'0'`, so test it w
 
 `frl_update_option( $key, $value, $clear_cache = true, $autoload = null )`:
 
-1. Removes any stale `pre_option_frl_x` filter from a previous write in the same request (this also removes a third-party filter on that exact hook; the `frl_` namespace makes that unlikely).
-2. Normalizes the value and writes it with `update_option()`.
-3. If `$clear_cache` is true, clears the `all_options` snapshot key so the next request re-reads. Editing `header_html`/`footer_html` also clears only the two HTML cache keys that depend on them (not the whole HTML group).
-4. Records the normalized value in `$written_values` (`frl_option_written_values()`), so `frl_get_option()` sees the fresh value in the **same request** even when `$clear_cache` is false (native `get_option()` is already refreshed by `update_option()`).
+1. Normalizes the value and writes it with `update_option()`.
+2. If `$clear_cache` is true, clears the `all_options` snapshot key so the next request re-reads. Editing `header_html`/`footer_html` also clears only the two HTML cache keys that depend on them (not the whole HTML group).
+3. Records the normalized value in `$written_values` (`frl_option_written_values()`), so `frl_get_option()` sees the fresh value in the **same request** even when `$clear_cache` is false (native `get_option()` is already refreshed by `update_option()`).
 
 Note: `update_option()` returns false when the value did not actually change. So a `false` return from `frl_update_option()` means "not written", not necessarily "failed".
 

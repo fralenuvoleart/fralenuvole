@@ -14,9 +14,9 @@ Critical hook priority contract for Fralenuvole. Violating these priorities caus
 
 ### `init` (Priority 10)
 
-`fralenuvole.php:144` — `frl_environment_enforce_settings()`: Environment enforcement MUST run first. After this, `pre_option_*` filters are active and all option reads return environment-overridden values.
+`fralenuvole.php:158` — `frl_environment_enforce_settings()`: Environment enforcement MUST run before rewriter registration. When a host/state change or migrate/force run occurs, it writes the environment's WordPress/plugin/module options via `update_option()` / `frl_update_option()`.
 
-**⚠️ Any hook at `init` with priority < 10 reads RAW database options, NOT environment-overridden values.**
+**⚠️ Any hook at `init` with priority < 10 may read pre-enforcement options on the first request after a host change.**
 
 Also at priority 10: `frl_shortcodes_init()`.
 
@@ -26,7 +26,7 @@ Also at priority 10: `frl_shortcodes_init()`.
 
 ### `init` (Priority 15)
 
-Rewriter features register via `Frl_Rewriter_Coordinator`. Features read options (now correctly intercepted by `pre_option_*` filters) and call `add_rewrite_rule()`.
+Rewriter features register via `Frl_Rewriter_Coordinator`. Features read the persisted environment options and call `add_rewrite_rule()`.
 
 ### `init` (Priority 20)
 
