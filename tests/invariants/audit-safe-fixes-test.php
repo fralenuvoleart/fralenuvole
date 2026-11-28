@@ -494,4 +494,18 @@ frl_test_ok(
 	'M10: get_translation_block() caches compact identity marker for untranslated blocks'
 );
 
+// 31. H3 & M8: O(1) generation-counter purges on object cache, non-blocking scan, negative cache & no LRU.
+frl_test_ok(
+	! str_contains( $cm_src, 'flush_groups_redis' ) &&
+	! str_contains( $cm_src, 'eval_redis_group_scan' ) &&
+	str_contains( $cm_src, 'bump_group_generation' ) &&
+	str_contains( $cm_src, 'scan_redis_groups' ),
+	'H3: Redis purges use O(1) generation counters and dashboard uses non-blocking chunked scan()'
+);
+frl_test_ok(
+	! str_contains( $cm_src, 'Frl_Cache_Lru_Trait' ) &&
+	str_contains( $cm_src, 'if ( isset( self::$loaded_groups[ $group ] ) )' ),
+	'M8: per-read LRU removed and $loaded_groups acts as negative cache for preloaded transient groups'
+);
+
 frl_test_done();

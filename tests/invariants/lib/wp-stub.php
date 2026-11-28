@@ -786,6 +786,29 @@ function frl_update_option( $key, $value, $clear_cache = true, $autoload = null 
 }
 
 /**
+ * Read a WordPress transient.
+ *
+ * @param string $key Key.
+ * @return mixed
+ */
+function get_transient( $key ) {
+	return $GLOBALS['frl_test']['transients'][ $key ] ?? false;
+}
+
+/**
+ * Write a WordPress transient.
+ *
+ * @param string $key   Key.
+ * @param mixed  $value Value.
+ * @param int    $ttl   TTL.
+ * @return bool
+ */
+function set_transient( $key, $value, $ttl = 0 ) {
+	$GLOBALS['frl_test']['transients'][ $key ] = $value;
+	return true;
+}
+
+/**
  * Read a plugin transient.
  *
  * @param string $key    Key.

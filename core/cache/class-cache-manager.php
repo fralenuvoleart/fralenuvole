@@ -11,13 +11,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once __DIR__ . '/trait-cache-diagnostics.php';
 require_once __DIR__ . '/trait-cache-batch.php';
-require_once __DIR__ . '/trait-cache-lru.php';
 
 class Frl_Cache_Manager {
 
 	use Frl_Cache_Diagnostics_Trait;
 	use Frl_Cache_Batch_Trait;
-	use Frl_Cache_Lru_Trait;
 
 	/** Cache key prefix. */
 	const PREFIX = FRL_CACHE_PREFIX;
@@ -25,12 +23,21 @@ class Frl_Cache_Manager {
 	/** Sentinel key marking a wrapped falsey value in persistent storage. */
 	private const FALSEY_SENTINEL = '__frl_falsey__';
 
+	/** Dedicated object-cache group storing per-group generation counters. */
+	private const GENERATION_GROUP = 'frl_cache_gen';
+
 	// public by design: cache traits reference these cross-file (Intelephense cannot
 	// resolve private host props from trait scope); the facade is the ONLY external accessor.
 	public static array $runtime_cache = array();
 	private static array $key_cache    = array();
 	public static array $group_keys    = array(); // Index of keys per group for efficient clearing
 	public static array $loaded_groups = array(); // Tracks which groups have been fully loaded this request
+
+	/** Safety cap on per-request runtime cache entries (O(1) reset for long CLI/cron jobs). */
+	private static int $max_runtime_items = 4096;
+
+	/** Per-request memo of object-cache generation counters (group => int). */
+	private static array $group_generations = array();
 
 	/** Groups persisted across requests. */
 	private static array $persistent_groups = FRL_CACHE_PERSISTENT_GROUPS;
@@ -48,10 +55,7 @@ class Frl_Cache_Manager {
 	/** Flag: batch transient deletion already performed this request. */
 	private static bool $transients_batch_deleted = false;
 
-	/** Map of groups already storage-flushed by a combined Redis scan this request. */
-	private static array $storage_batch_flushed = array();
-
-	/** Recursion depth of clear_group_with_dependencies() (cascade batching guard). */
+	/** Recursion depth of clear_group_with_dependencies() (cascade guard). */
 	private static int $cascade_depth = 0;
 
 	/** O(1) lookup maps. */
@@ -243,14 +247,114 @@ class Frl_Cache_Manager {
 			$key = self::$key_cache[ $key_str ];
 		}
 
+		$prefix = $group;
+		if ( function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache() && self::is_object_cache_truly_functional() ) {
+			$prefix .= '_g' . self::get_group_generation( (string) $group );
+		}
+
 		// For language-specific groups, add language prefix (O(1) lookup)
 		if ( isset( self::$language_groups_map[ $group ] ) ) {
 			$lang = $language ?? frl_get_language();
-			return $group . '_' . $lang . '_' . $key;
+			return $prefix . '_' . $lang . '_' . $key;
 		}
 
 		// Standard key generation for other groups
-		return $group . '_' . $key;
+		return $prefix . '_' . $key;
+	}
+
+	/**
+	 * Get the current generation counter for an object-cache group.
+	 *
+	 * @param string $group Cache group name.
+	 * @return int Positive generation counter.
+	 */
+	private static function get_group_generation( string $group ): int {
+		if ( isset( self::$group_generations[ $group ] ) ) {
+			return self::$group_generations[ $group ];
+		}
+
+		$gen = wp_cache_get( $group, self::GENERATION_GROUP );
+		if ( ! is_numeric( $gen ) || (int) $gen < 1 ) {
+			wp_cache_add( $group, 1, self::GENERATION_GROUP, 0 );
+			$gen = wp_cache_get( $group, self::GENERATION_GROUP );
+		}
+
+		self::$group_generations[ $group ] = ( is_numeric( $gen ) && (int) $gen >= 1 ) ? (int) $gen : 1;
+		return self::$group_generations[ $group ];
+	}
+
+	/**
+	 * Increment a group's generation counter in O(1), invalidating all prior keys in that group.
+	 *
+	 * @param string $group Cache group name.
+	 * @return int New generation counter.
+	 */
+	private static function bump_group_generation( string $group ): int {
+		$next = function_exists( 'wp_cache_incr' ) ? wp_cache_incr( $group, 1, self::GENERATION_GROUP ) : false;
+		if ( false === $next || ! is_numeric( $next ) || (int) $next < 2 ) {
+			$current = self::$group_generations[ $group ] ?? 1;
+			$next    = $current + 1;
+			wp_cache_set( $group, $next, self::GENERATION_GROUP, 0 );
+		}
+
+		self::$group_generations[ $group ] = (int) $next;
+		return self::$group_generations[ $group ];
+	}
+
+	/**
+	 * Store a value in per-request runtime memory with an O(1) safety cap (no per-read LRU).
+	 *
+	 * @param string      $cache_key Generated cache key.
+	 * @param mixed       $value     Value to store.
+	 * @param string|null $group     Cache group (extracted from key if null).
+	 * @return void
+	 */
+	private static function set_runtime( $cache_key, $value, $group = null ): void {
+		if ( count( self::$runtime_cache ) >= self::$max_runtime_items && ! isset( self::$runtime_cache[ $cache_key ] ) ) {
+			self::$runtime_cache = array();
+			self::$group_keys    = array();
+			self::$loaded_groups = array();
+		}
+
+		self::$runtime_cache[ $cache_key ] = $value;
+
+		if ( $group === null ) {
+			$parts = explode( '_', $cache_key, 2 );
+			$group = $parts[0] ?? 'default';
+		}
+		self::$group_keys[ $group ][ $cache_key ] = 1;
+	}
+
+	/**
+	 * Remove an item from per-request runtime memory and its group index.
+	 *
+	 * @param string      $cache_key Generated cache key.
+	 * @param string|null $group     Cache group (extracted from key if null).
+	 * @return void
+	 */
+	private static function remove_runtime_item( $cache_key, $group = null ): void {
+		unset( self::$runtime_cache[ $cache_key ] );
+
+		if ( $group === null ) {
+			$parts = explode( '_', $cache_key, 2 );
+			$group = $parts[0] ?? 'default';
+		}
+		if ( isset( self::$group_keys[ $group ] ) ) {
+			unset( self::$group_keys[ $group ][ $cache_key ] );
+			if ( empty( self::$group_keys[ $group ] ) ) {
+				unset( self::$group_keys[ $group ] );
+			}
+		}
+	}
+
+	/**
+	 * Read an item from per-request runtime memory (O(1), zero array mutations).
+	 *
+	 * @param string $cache_key Generated cache key.
+	 * @return mixed|null Cached value or null on miss.
+	 */
+	private static function get_runtime( $cache_key ) {
+		return self::$runtime_cache[ $cache_key ] ?? null;
 	}
 
 	/**
@@ -350,9 +454,11 @@ class Frl_Cache_Manager {
 		}
 
 		// Handle batch loading for persistent groups (transient fallback).
-		// $cache_key is always a string (generate_key() hashes array keys), so a
-		// single-key get_transient() works for both scalar and array $key inputs.
+		// If the entire group was already preloaded this request, a runtime miss is a real miss.
 		if ( self::use_transient_fallback( $group ) ) {
+			if ( isset( self::$loaded_groups[ $group ] ) ) {
+				return null;
+			}
 			$data = get_transient( self::PREFIX . $cache_key );
 			if ( $data !== false ) {
 				$data = self::unwrap_transient_value( $data );
@@ -702,13 +808,7 @@ class Frl_Cache_Manager {
 	}
 
 	/**
-	 * Purge multiple cache groups in one batch.
-	 *
-	 * On Redis, storage for all groups is flushed in a single keyspace scan
-	 * (flush_groups_redis); the per-group loop below then only handles runtime
-	 * state, options resets, and browser headers. On other backends the loop
-	 * falls back to per-group wp_cache_flush_group() — identical to calling
-	 * purge_group() per group.
+	 * Purge multiple cache groups in one batch (O(1) generation bump per group on object cache).
 	 *
 	 * @param string[] $groups Cache groups to purge (without dependencies).
 	 * @return array{runtime: int, persistent: int, wordpress: int, groups: array} Aggregated stats.
@@ -728,11 +828,6 @@ class Frl_Cache_Manager {
 		// Reset per-cascade cleared map so earlier single-group clears never block this batch.
 		self::$groups_cleared = array();
 
-		$batch_flushed = self::flush_groups_redis( $groups );
-		if ( $batch_flushed !== null ) {
-			$stats['persistent'] += $batch_flushed;
-		}
-
 		foreach ( $groups as $group ) {
 			$group_stats = self::clear_group_with_dependencies( $group, null, false );
 
@@ -742,9 +837,6 @@ class Frl_Cache_Manager {
 
 			$stats['groups'][ $group ] = $group_stats;
 		}
-
-		// Reset batch flag so a later single-group purge is not skipped.
-		self::$storage_batch_flushed = array();
 
 		return $stats;
 	}
@@ -774,65 +866,41 @@ class Frl_Cache_Manager {
 				'object_cache' => 0,    // Add missing key expected by logged-user.php
 			);
 
-					// 1. Start with a clean slate - clear all runtime variables
-					self::$runtime_cache       = array();
-					self::$key_cache           = array();
-					self::$lru['access_order'] = array();
-					self::$loaded_groups       = array(); // Reset loaded groups tracking
+			// 1. Start with a clean slate - clear all runtime variables
+			self::$runtime_cache = array();
+			self::$key_cache     = array();
+			self::$group_keys    = array();
+			self::$loaded_groups = array();
 
-					// Optimization: Perform a single batch transient deletion for all plugin transients
-					// if object cache is not functional, avoiding multiple DB calls in the loop.
-					if ( ! self::is_object_cache_truly_functional() ) {
-						$transient_stats                = self::delete_transients_from_db( self::PREFIX );
-						$stats['transients']            = $transient_stats['transients'];
-						self::$transients_batch_deleted = true;
-					} else {
-						// Redis: flush all groups in ONE keyspace scan instead of
-						// one SCAN per group in the loop below (~15 scans).
-						$batch_groups  = array_diff( array_keys( self::$default_ttls ), array( 'default' ) );
-						$batch_flushed = self::flush_groups_redis( $batch_groups );
-						if ( $batch_flushed !== null ) {
-							$stats['persistent']   += $batch_flushed;
-							$stats['object_cache'] += $batch_flushed;
-						}
-					}
+			// Perform a single batch transient deletion when running on DB transients (no object cache).
+			if ( ! self::is_object_cache_truly_functional() ) {
+				$transient_stats                = self::delete_transients_from_db( self::PREFIX );
+				$stats['transients']            = $transient_stats['transients'];
+				self::$transients_batch_deleted = true;
+			}
 
-					// 3. Flush each cache group using the comprehensive method
-					// This ensures consistent behavior across all clearing operations
-					foreach ( array_keys( self::$default_ttls ) as $group ) {
-						// Skip TTL fallback key — not a real cache group.
-						// 'default' in FRL_CACHE_TTL is a TTL fallback (see set()
-						// line 269), not a cache group; iterating it would trigger
-						// unrecognized-group warnings in clear_group_with_dependencies().
-						if ( $group === 'default' ) {
-							continue;
-						}
-						$group_stats = self::clear_group_with_dependencies( $group, null, false );
+			// 3. Flush each cache group (O(1) generation bump on object cache; runtime/options reset everywhere)
+			foreach ( array_keys( self::$default_ttls ) as $group ) {
+				if ( $group === 'default' ) {
+					continue;
+				}
+				$group_stats = self::clear_group_with_dependencies( $group, null, false );
 
-						// Aggregate statistics
-						$stats['runtime'] += $group_stats['runtime'];
+				$stats['runtime'] += $group_stats['runtime'];
 
-						// If object cache is functional, aggregate persistent stats as object_cache
-						if ( self::is_object_cache_truly_functional() ) {
-							$stats['persistent']   += $group_stats['persistent'];
-							$stats['object_cache'] += $group_stats['persistent'];
-						} else {
-							// If using transients, the persistent stats from the loop might be 0
-							// because we already cleared them in batch, or they might be redundant.
-							// We rely on the batch count above for 'transients' total.
-							$stats['persistent'] += $group_stats['persistent'];
-						}
+				if ( self::is_object_cache_truly_functional() ) {
+					$stats['persistent']   += $group_stats['persistent'];
+					$stats['object_cache'] += $group_stats['persistent'];
+				} else {
+					$stats['persistent'] += $group_stats['persistent'];
+				}
 
-						$stats['wordpress'] += $group_stats['wordpress'];
+				$stats['wordpress'] += $group_stats['wordpress'];
 
-						// Store group-specific stats too
-						$stats['groups'][ $group ] = $group_stats;
-					}
+				$stats['groups'][ $group ] = $group_stats;
+			}
 
-					// Reset batch flags so subsequent calls (e.g., clear_transients for a
-					// specific group, or a later single-group purge) are not skipped.
-					self::$transients_batch_deleted = false;
-			self::$storage_batch_flushed = array();
+			self::$transients_batch_deleted = false;
 
 			return $stats;
 		} finally {
@@ -1142,27 +1210,9 @@ class Frl_Cache_Manager {
 			'dependencies' => array(),
 		);
 
-		// Batch the whole dependency closure in ONE Redis scan at the top-level
-		// call; recursive cascade calls then skip storage via $storage_batch_flushed.
-		// $batched_here ensures only the call that created the batch resets the map,
-		// so batches from purge_all/purge_light/purge_groups (which call this method
-		// with $include_dependencies=false) are never reset prematurely.
-		$batched_here = false;
 		++self::$cascade_depth;
 
 		try {
-			if ( self::$cascade_depth === 1
-			&& $key === null
-			&& $include_dependencies
-			&& ! empty( self::$cache_dependencies[ $group ] )
-			) {
-				$batch_flushed = self::flush_groups_redis( self::get_dependency_closure( $group ) );
-				if ( $batch_flushed !== null ) {
-					$stats['persistent'] += $batch_flushed;
-					$batched_here         = true;
-				}
-			}
-
 			// 1. Clear persistent storage (transients or object cache)
 			if ( $key !== null ) {
 				// Clear specific key
@@ -1212,9 +1262,6 @@ class Frl_Cache_Manager {
 			--self::$cascade_depth;
 			if ( self::$cascade_depth === 0 ) {
 				self::$groups_cleared = array();
-				if ( $batched_here ) {
-					self::$storage_batch_flushed = array();
-				}
 			}
 		}
 
@@ -1224,94 +1271,28 @@ class Frl_Cache_Manager {
 	/**
 	 * Clear persistent storage for a group.
 	 *
+	 * On object cache (Redis/Memcached/APCu), bumps the group's generation counter
+	 * in O(1) without scanning or blocking. On DB transients, deletes rows physically
+	 * so wp_options does not accumulate dead entries.
+	 *
 	 * @param string $group Cache group name.
-	 * @return int Number of items cleared.
+	 * @return int Number of items cleared (1 on generation bump, row count on transients).
 	 */
 	private static function purge_group_storage( $group ) {
-		global $wpdb;
-		$count = 0;
-
-		// A combined Redis scan already removed this group from storage
-		// this request (mirrors the $transients_batch_deleted pattern).
-		if ( isset( self::$storage_batch_flushed[ $group ] ) ) {
-			return 0;
+		if ( self::is_object_cache_truly_functional() ) {
+			self::bump_group_generation( (string) $group );
+			return 1;
 		}
 
-		if ( self::is_object_cache_truly_functional() ) {
-			$wp_cache_group = self::PREFIX . $group;
-
-			// Canary check (diagnostic only, never alters $count/behavior): detects
-			// drop-ins where wp_cache_flush_group() is a no-op. Runs once per
-			// request, not once per group — backend support doesn't vary per
-			// group, so re-checking on every purge_all() group would add
-			// 30-45 redundant round-trips for no extra signal.
-			static $canary_checked = false;
-			$run_canary_check      = ! $canary_checked;
-			$canary_key            = '__frl_flush_canary__';
-
-			if ( $run_canary_check ) {
-				$canary_checked = true;
-				wp_cache_set( $canary_key, 1, $wp_cache_group, MINUTE_IN_SECONDS );
-			}
-
-			// Use WP's group flush if available
-			if ( function_exists( 'wp_cache_flush_group' ) ) {
-				$result = wp_cache_flush_group( $wp_cache_group );
-				$count  = is_numeric( $result ) ? $result : 1;
-			} else {
-				// No group-level flush available; mark as cleared (count approximate)
-				$count = 1; // Indicate that *something* was likely cleared, though not precisely countable
-			}
-
-			if ( $run_canary_check && wp_cache_get( $canary_key, $wp_cache_group ) !== false ) {
-				if ( function_exists( 'frl_log' ) ) {
-					$provider = self::get_provider_details();
-					frl_log(
-						'Cache group flush appears non-functional for the active object-cache backend — group "{group}" may still contain stale data. Backend: {backend}',
-						array(
-							'group'   => $group,
-							'backend' => $provider['label'] ?? 'unknown',
-						),
-						false
-					);
-				}
-				// Best-effort cleanup of our own canary so it doesn't linger.
-				wp_cache_delete( $canary_key, $wp_cache_group );
-			}
-		} elseif ( self::use_transient_fallback( $group ) ) {
-			// Skip per-group transient deletion if a batch delete already ran this request
+		if ( self::use_transient_fallback( $group ) ) {
 			if ( self::$transients_batch_deleted ) {
 				return 0;
 			}
-			// Clear transients
 			$result = self::clear_transients( $group );
-			$count  = $result['transients'];
+			return $result['transients'];
 		}
 
-		return $count;
-	}
-
-	/**
-	 * Compute the transitive dependency closure of a group (itself included).
-	 *
-	 * @param string $group Root cache group.
-	 * @return string[] Groups in flush order (root first, dependencies after).
-	 */
-	private static function get_dependency_closure( string $group ): array {
-		$closure = array( $group => true );
-		$queue   = array( $group );
-
-		while ( ! empty( $queue ) ) {
-			$current = array_shift( $queue );
-			foreach ( self::$cache_dependencies[ $current ] ?? array() as $dependent ) {
-				if ( ! isset( $closure[ $dependent ] ) ) {
-					$closure[ $dependent ] = true;
-					$queue[]               = $dependent;
-				}
-			}
-		}
-
-		return array_keys( $closure );
+		return 0;
 	}
 
 	/**
@@ -1384,19 +1365,16 @@ class Frl_Cache_Manager {
 	}
 
 	/**
-	 * Build the anchored Lua pattern matching every Redis key of a cache group.
-	 *
-	 * Mirrors the drop-in's build_key() for the free drop-in, and reproduces
-	 * ObjectCache::id()'s key layout for OCP (prefix, optional blog segment,
-	 * optional cluster hash-tag braces, colon→dash, lowercasing) without calling
-	 * its protected id() method.
+	 * Build the literal Redis key prefix for a cache group's current generation.
 	 *
 	 * @param array  $backend Backend descriptor from get_redis_backend().
-	 * @param string $group   Plugin cache group (without the FRL prefix).
-	 * @return string Anchored Lua pattern with magic characters escaped.
+	 * @param string $group   Plugin cache group (without FRL prefix).
+	 * @return string Literal Redis key prefix (including current generation).
 	 */
-	private static function redis_group_pattern( array $backend, string $group ): string {
+	private static function redis_group_prefix( array $backend, string $group ): string {
 		global $wp_object_cache;
+
+		$gen_prefix = $group . '_g' . self::get_group_generation( $group ) . '_';
 
 		if ( 'ocp' === $backend['flavor'] ) {
 			$group_seg = str_replace( ':', '-', self::PREFIX . $group );
@@ -1404,22 +1382,16 @@ class Frl_Cache_Manager {
 				$group_seg = '{' . $group_seg . '}';
 			}
 			$blog    = is_multisite() ? get_current_blog_id() . ':' : '';
-			$literal = str_replace( ' ', '-', $backend['prefix'] . ':' . $blog . $group_seg . ':' );
-			$literal = strtolower( ltrim( $literal, ':' ) );
-		} else {
-			// Drop-in: build_key() supplies its own salt/blog prefix.
-			$literal = substr( $wp_object_cache->build_key( '*', self::PREFIX . $group ), 0, -1 );
+			$literal = str_replace( ' ', '-', $backend['prefix'] . ':' . $blog . $group_seg . ':' . $gen_prefix );
+			return strtolower( ltrim( $literal, ':' ) );
 		}
 
-		// Escape Lua magic chars as %<char>; the old class matched nothing.
-		return '^' . preg_replace( '/[%^$()%.\[\]*+\-?]/', '%$0', $literal ) . '.*';
+		// Drop-in: build_key() supplies its own salt/blog prefix.
+		return substr( $wp_object_cache->build_key( $gen_prefix . '*', self::PREFIX . $group ), 0, -1 );
 	}
 
 	/**
 	 * Resolve the Redis server version for the active backend.
-	 *
-	 * The free drop-in exposes redis_version(); OCP does not, so its version is
-	 * read lazily from INFO. Returns '' when unknown (callers fall back to STRLEN).
 	 *
 	 * @param array $backend Backend descriptor from get_redis_backend().
 	 * @return string Version string, or '' when unknown.
@@ -1444,87 +1416,65 @@ class Frl_Cache_Manager {
 	}
 
 	/**
-	 * Flush multiple cache groups from Redis in a single keyspace scan.
+	 * Non-blocking chunked Redis SCAN over the active generation of each group.
 	 *
-	 * The Till Krüss-style drop-in (Kinsta) flushes each group via a Lua SCAN
-	 * over the ENTIRE Redis keyspace, so flushing K groups costs K full blocking
-	 * scans. This method passes one Lua pattern per group and scans ONCE,
-	 * testing each visited key against all patterns. UNLINK (Redis ≥ 4) deletes
-	 * asynchronously, avoiding DEL's per-key blocking.
+	 * Uses iterative PHP scan() with COUNT 500 so Redis serves other clients between
+	 * chunks (never a blocking Lua EVAL). Used only by admin Cache Dashboard diagnostics.
 	 *
-	 * Uses the free "Redis Object Cache" drop-in's keyspace; Object Cache Pro
-	 * defers to its own per-group flush (see get_redis_backend()).
-	 *
-	 * On success, each flushed group is recorded in self::$storage_batch_flushed
-	 * so purge_group_storage() skips its per-group flush for exactly those
-	 * groups (mirrors the $transients_batch_deleted pattern).
-	 *
-	 * @param string[] $groups Cache groups to flush (must be ≥ 1).
-	 * @return int|null Number of keys deleted, or null when the combined flush
-	 *                  is not applicable (non-Redis backend, missing drop-in API,
-	 *                  or eval failure) — the caller must then use per-group flushes.
+	 * @param string[] $groups   Cache groups to scan.
+	 * @param callable $on_match Callback( string $group, string $redis_key, object $redis, array $backend ): void.
+	 * @param string   $op_label Human-readable operation label for failure logs.
+	 * @return bool True if scan completed, false if unavailable or failed.
 	 */
-	/**
-	 * Shared Redis Lua group-scan runner for flush, count, and size measurement.
-	 *
-	 * Validates object-cache health, Redis provider, and backend API, builds anchored
-	 * Lua patterns via redis_group_pattern(), and dispatches eval() for Predis/PhpRedis.
-	 *
-	 * @param string[] $groups         Cache groups to scan (must be >= 1).
-	 * @param callable $script_builder Receives $backend array and returns Lua script string.
-	 * @param string   $op_label       Human-readable operation label for failure logs.
-	 * @param bool     $allow_ocp      Whether Object Cache Pro backends are allowed.
-	 * @param bool     $log_skip       Whether to log when skipped on non-Redis/inactive backends.
-	 * @return array{result: mixed, groups: string[], backend: array}|null Eval payload or null on skip/error.
-	 */
-	private static function eval_redis_group_scan( array $groups, callable $script_builder, string $op_label, bool $allow_ocp = true, bool $log_skip = false ): ?array {
+	private static function scan_redis_groups( array $groups, callable $on_match, string $op_label ): bool {
 		if ( empty( $groups ) || ! self::is_object_cache_truly_functional() ) {
-			if ( $log_skip ) {
-				frl_log( 'FRL Cache: ' . $op_label . ' skipped — object cache not functional or no groups', array(), false );
-			}
-			return null;
+			return false;
 		}
 
 		$provider = self::get_provider_details();
 		if ( ! str_contains( strtolower( (string) ( $provider['slug'] ?? '' ) ), 'redis' ) ) {
-			if ( $log_skip ) {
-				frl_log(
-					'FRL Cache: ' . $op_label . ' skipped — provider "{slug}" is not Redis',
-					array( 'slug' => $provider['slug'] ?? 'unknown' ),
-					false
-				);
-			}
-			return null;
+			return false;
 		}
 
 		$backend = self::get_redis_backend();
 		if ( $backend === null ) {
-			if ( $log_skip ) {
-				frl_log( 'FRL Cache: ' . $op_label . ' skipped — no supported Redis backend API (drop-in redis_instance/build_key/redis_status or Object Cache Pro client/config)', array(), false );
-			}
-			return null;
+			return false;
 		}
 
-		if ( ! $allow_ocp && 'ocp' === $backend['flavor'] ) {
-			return null;
+		$redis = $backend['client'];
+		if ( ! method_exists( $redis, 'scan' ) ) {
+			return false;
 		}
 
-		$groups   = array_values( $groups );
-		$patterns = array();
-		foreach ( $groups as $group ) {
-			$patterns[] = self::redis_group_pattern( $backend, $group );
-		}
-
-		$script = (string) $script_builder( $backend );
-		$redis  = $backend['client'];
+		$is_predis = is_a( $redis, 'Predis\Client' );
 
 		try {
-			// Patterns are passed as ARGV (num_keys = 0): Redis 7 ACLs key-check
-			// declared KEYS against key globs; ARGV is never key-checked.
-			if ( is_a( $redis, 'Predis\Client' ) ) {
-				$result = $redis->eval( $script, 0, ...$patterns );
-			} else {
-				$result = $redis->eval( $script, $patterns, 0 );
+			foreach ( array_values( $groups ) as $group ) {
+				$prefix  = self::redis_group_prefix( $backend, (string) $group );
+				$pattern = $prefix . '*';
+				$cursor  = $is_predis ? '0' : null;
+				$guard   = 0;
+
+				do {
+					if ( $is_predis ) {
+						$resp   = $redis->scan( $cursor, array( 'MATCH' => $pattern, 'COUNT' => 500 ) );
+						$cursor = is_array( $resp ) && isset( $resp[0] ) ? (string) $resp[0] : '0';
+						$keys   = is_array( $resp ) && isset( $resp[1] ) && is_array( $resp[1] ) ? $resp[1] : array();
+					} else {
+						$keys = $redis->scan( $cursor, $pattern, 500 );
+						if ( false === $keys ) {
+							$keys = array();
+						}
+					}
+
+					foreach ( $keys as $redis_key ) {
+						if ( is_string( $redis_key ) && str_starts_with( $redis_key, $prefix ) ) {
+							$on_match( (string) $group, $redis_key, $redis, $backend );
+						}
+					}
+
+					++$guard;
+				} while ( ( $is_predis ? '0' !== $cursor : 0 !== (int) $cursor ) && $guard < 5000 );
 			}
 		} catch ( \Throwable $e ) {
 			frl_log(
@@ -1532,186 +1482,64 @@ class Frl_Cache_Manager {
 				array( 'error' => $e->getMessage() ),
 				false
 			);
-			return null;
+			return false;
 		}
 
-		return array(
-			'result'  => $result,
-			'groups'  => $groups,
-			'backend' => $backend,
-		);
-	}
-
-	private static function flush_groups_redis( array $groups ): ?int {
-		global $wp_object_cache;
-
-		// Object Cache Pro defers to its own per-group flush ($allow_ocp = false).
-		$scan = self::eval_redis_group_scan(
-			$groups,
-			static function ( array $backend ): string {
-				$version    = $backend['version'];
-				$delete_cmd = ( $version !== '' && version_compare( $version, '4.0.0', '>=' ) ) ? 'unlink' : 'del';
-
-				return <<<LUA
-			local cur = 0
-			local i = 0
-			local tmp
-			repeat
-				tmp = redis.call('SCAN', cur)
-				cur = tonumber(tmp[1])
-				if tmp[2] then
-					for _, v in pairs(tmp[2]) do
-						for _, p in pairs(ARGV) do
-							if string.match(v, p) then
-								redis.call('{$delete_cmd}', v)
-								i = i + 1
-								break
-							end
-						end
-					end
-				end
-			until 0 == cur
-			return i
-LUA;
-			},
-			'combined Redis group flush',
-			false,
-			true
-		);
-
-		if ( $scan === null || ! is_numeric( $scan['result'] ) ) {
-			if ( $scan !== null ) {
-				frl_log( 'FRL Cache: combined Redis group flush returned non-numeric result, falling back to per-group flush', array(), false );
-			}
-			return null;
-		}
-
-		// Drop the drop-in's own in-request cache too so entries read earlier this request aren't served stale.
-		if ( method_exists( $wp_object_cache, 'flush_runtime' ) ) {
-			$wp_object_cache->flush_runtime();
-		}
-
-		self::$storage_batch_flushed += array_fill_keys( $scan['groups'], true );
-
-		return (int) $scan['result'];
+		return true;
 	}
 
 	/**
-	 * Count persistent cache keys per group on the Redis backend.
-	 *
-	 * Read-only twin of flush_groups_redis(): a single keyspace SCAN tallies
-	 * matches per group pattern without deleting anything. Returns null when the
-	 * backend is not Redis or the drop-in lacks the required API, so callers can
-	 * fall back to the per-request runtime count.
+	 * Count active-generation persistent cache keys per group on Redis (non-blocking chunked SCAN).
 	 *
 	 * @param string[] $groups Cache groups to count.
 	 * @return array<string,int>|null Map of group => key count, or null if unavailable.
 	 */
 	public static function count_groups_redis( array $groups ): ?array {
-		$scan = self::eval_redis_group_scan(
+		$counts = array_fill_keys( array_values( $groups ), 0 );
+
+		$ok = self::scan_redis_groups(
 			$groups,
-			static function (): string {
-				return <<<'LUA'
-			local cur = 0
-			local counts = {}
-			for i = 1, #ARGV do counts[i] = 0 end
-			repeat
-				local tmp = redis.call('SCAN', cur)
-				cur = tonumber(tmp[1])
-				if tmp[2] then
-					for _, v in pairs(tmp[2]) do
-						for i, p in ipairs(ARGV) do
-							if string.match(v, p) then
-								counts[i] = counts[i] + 1
-								break
-							end
-						end
-					end
-				end
-			until 0 == cur
-			return counts
-LUA;
+			static function ( string $group ) use ( &$counts ): void {
+				++$counts[ $group ];
 			},
 			'Redis group count'
 		);
 
-		if ( $scan === null || ! is_array( $scan['result'] ) ) {
-			return null;
-		}
-
-		$counts = array();
-		$i      = 0;
-		foreach ( $scan['result'] as $value ) {
-			if ( isset( $scan['groups'][ $i ] ) ) {
-				$counts[ $scan['groups'][ $i ] ] = (int) $value;
-			}
-			++$i;
-		}
-
-		return $counts;
+		return $ok ? $counts : null;
 	}
 
 	/**
-	 * Measure persistent cache size per group on the Redis backend.
-	 *
-	 * Read-only twin of flush_groups_redis(): ONE keyspace SCAN accumulates the
-	 * per-group footprint via MEMORY USAGE (Redis >= 4) or STRLEN, without
-	 * deleting anything. Returns null when the backend is not Redis / the drop-in
-	 * lacks the required API / eval fails, so callers fall back to the transient
-	 * SQL size.
+	 * Measure active-generation persistent cache size per group on Redis (non-blocking chunked SCAN).
 	 *
 	 * @param string[] $groups Cache groups to measure.
 	 * @return array<string,int>|null Map of group => bytes, or null if unavailable.
 	 */
 	public static function measure_groups_redis( array $groups ): ?array {
-		$scan = self::eval_redis_group_scan(
-			$groups,
-			static function ( array $backend ): string {
-				// OCP often runs a restricted ACL forbidding MEMORY USAGE/INFO; use STRLEN there.
-				$version   = ( 'ocp' === $backend['flavor'] ) ? '' : self::redis_backend_version( $backend );
-				$size_expr = ( $version !== '' && version_compare( $version, '4.0.0', '>=' ) )
-					? "redis.call('MEMORY', 'USAGE', v)"
-					: "redis.call('STRLEN', v)";
+		$sizes           = array_fill_keys( array_values( $groups ), 0 );
+		$use_memory_call = null;
 
-				return <<<LUA
-			local cur = 0
-			local sizes = {}
-			for i = 1, #ARGV do sizes[i] = 0 end
-			repeat
-				local tmp = redis.call('SCAN', cur)
-				cur = tonumber(tmp[1])
-				if tmp[2] then
-					for _, v in pairs(tmp[2]) do
-						for i, p in ipairs(ARGV) do
-							if string.match(v, p) then
-								local sz = {$size_expr}
-								if sz then sizes[i] = sizes[i] + sz end
-								break
-							end
-						end
-					end
-				end
-			until 0 == cur
-			return sizes
-LUA;
+		$ok = self::scan_redis_groups(
+			$groups,
+			static function ( string $group, string $redis_key, object $redis, array $backend ) use ( &$sizes, &$use_memory_call ): void {
+				if ( null === $use_memory_call ) {
+					$version         = ( 'ocp' === $backend['flavor'] ) ? '' : self::redis_backend_version( $backend );
+					$use_memory_call = ( '' !== $version && version_compare( $version, '4.0.0', '>=' ) && method_exists( $redis, 'rawCommand' ) );
+				}
+
+				$bytes = 0;
+				if ( $use_memory_call ) {
+					$res   = $redis->rawCommand( 'MEMORY', 'USAGE', $redis_key );
+					$bytes = is_numeric( $res ) ? (int) $res : 0;
+				} elseif ( method_exists( $redis, 'strlen' ) ) {
+					$res   = $redis->strlen( $redis_key );
+					$bytes = is_numeric( $res ) ? (int) $res : 0;
+				}
+				$sizes[ $group ] += $bytes;
 			},
 			'Redis group size measurement'
 		);
 
-		if ( $scan === null || ! is_array( $scan['result'] ) ) {
-			return null;
-		}
-
-		$sizes = array();
-		$i     = 0;
-		foreach ( $scan['result'] as $value ) {
-			if ( isset( $scan['groups'][ $i ] ) ) {
-				$sizes[ $scan['groups'][ $i ] ] = (int) $value;
-			}
-			++$i;
-		}
-
-		return $sizes;
+		return $ok ? $sizes : null;
 	}
 
 	/**
@@ -1729,11 +1557,7 @@ LUA;
 		$keys  = array_keys( self::$group_keys[ $group ] );
 
 		foreach ( $keys as $cache_key ) {
-			// Unset from main storage
 			unset( self::$runtime_cache[ $cache_key ] );
-
-			// Unset from LRU tracking
-			unset( self::$lru['access_order'][ $cache_key ] );
 		}
 
 		// Remove the entire group index at once
@@ -1877,15 +1701,6 @@ LUA;
 			// Get all defined groups from TTL config (excluding the 'default' fallback TTL scalar).
 			$all_groups = array_diff( array_keys( self::$default_ttls ), array( 'default' ) );
 
-			// Redis: flush all light groups in ONE keyspace scan instead of one
-			// SCAN per group in the loop below. Null on non-Redis → per-group path.
-			$light_groups  = array_diff( $all_groups, array_keys( self::$heavy_groups_map ) );
-			$batch_flushed = self::flush_groups_redis( $light_groups );
-			if ( $batch_flushed !== null ) {
-				$stats['persistent']   += $batch_flushed;
-				$stats['object_cache'] += $batch_flushed;
-			}
-
 			foreach ( $all_groups as $group ) {
 				// Skip heavy groups
 				if ( isset( self::$heavy_groups_map[ $group ] ) ) {
@@ -1913,12 +1728,9 @@ LUA;
 			// Explicitly clear key caches if needed, but not full runtime
 			self::$key_cache = array();
 
-			// Reset batch flag so a later single-group purge is not skipped.
-			self::$storage_batch_flushed = array();
-
 			return $stats;
 		} finally {
-			frl_is_already_running( __METHOD__, true );
+			frl_is_already_running( $guard, true );
 		}
 	}
 
@@ -1928,17 +1740,11 @@ LUA;
 	 * @return array{runtime_cache: array, key_cache: array, group_keys: array, lru: array, loaded_groups: array, groups_cleared: array, max_runtime_items: int} Runtime cache data.
 	 */
 	public static function get_runtime_cache_data() {
-		// Maintain UI compatibility by converting associative access_order back to indexed keys
-		$lru_for_ui = self::$lru;
-		if ( is_array( $lru_for_ui['access_order'] ) ) {
-			$lru_for_ui['access_order'] = array_keys( $lru_for_ui['access_order'] );
-		}
-
 		return array(
 			'runtime_cache'     => self::$runtime_cache,
 			'key_cache'         => self::$key_cache,
 			'group_keys'        => self::$group_keys,
-			'lru'               => $lru_for_ui,
+			'lru'               => array( 'access_order' => array_keys( self::$runtime_cache ) ),
 			'loaded_groups'     => self::$loaded_groups,
 			'groups_cleared'    => self::$groups_cleared,
 			'max_runtime_items' => self::$max_runtime_items,
