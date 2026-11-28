@@ -8,7 +8,7 @@ Tabbed settings page, dashboard widgets, log manager, tag validator, import/expo
 
 ```
 admin/admin.php
-  → frl_admin_plugins_loaded() [plugins_loaded/10]
+  → frl_admin_bootstrap() [init/5]
     → frl_load_plugin_ui()
       → frl_is_plugin_context() [CHECK: ?page=fralenuvole or frl_ action]
         → require admin/ui/ui-admin-settings.php

@@ -21,7 +21,7 @@ require_once FRL_DIR_PATH . 'admin/helpers/functions-admin.php';
  * HOOK REGISTRATIONS
  * ======================================================================
  */
-add_action( 'plugins_loaded', 'frl_admin_plugins_loaded', 10, 0 );
+add_action( 'init', 'frl_admin_bootstrap', 5, 0 );
 add_action( 'admin_menu', 'frl_set_custom_admin_menu', 999, 0 );
 add_action( 'init', 'frl_admin_init', 10, 0 );
 add_action( 'current_screen', 'frl_maybe_load_metabox_class', 10, 1 );
@@ -32,13 +32,11 @@ add_filter( 'plugin_action_links_' . FRL_NAME . '/' . FRL_PLUGIN_FILE, 'frl_plug
 
 
 /**
- * Initialize admin functionality after plugins are loaded.
- *
- * Loads the plugin UI and discovers admin action handlers.
+ * Bootstrap admin UI and action handlers on init (after textdomain load at init/1).
  *
  * @return void
  */
-function frl_admin_plugins_loaded() {
+function frl_admin_bootstrap() {
 	static $initialized = false;
 
 	// Only initialize once
