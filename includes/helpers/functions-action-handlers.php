@@ -66,7 +66,7 @@ function frl_process_plugin_actions() {
 	try {
 		// Listed actions need the nonce the button builder emits; purge/warm actions stay capability-only.
 		if ( in_array( $action, frl_actions_requiring_nonce(), true ) && ! frl_verify_plugin_action_nonce( $action ) ) {
-			frl_add_admin_notice( __( 'Security check failed. Please try again.', FRL_PREFIX ), 'error' );
+			frl_add_admin_notice( __( 'Security check failed. Please try again.', 'fralenuvole' ), 'error' );
 			frl_safe_redirect();
 		}
 
@@ -109,7 +109,7 @@ function frl_process_plugin_actions() {
 				frl_log( 'Admin action handler function not found: {function}', array( 'function' => $handler_function ) );
 				$result = array(
 					'success'       => false,
-					'message_parts' => array( __( 'Action handler missing.', FRL_PREFIX ) ),
+					'message_parts' => array( __( 'Action handler missing.', 'fralenuvole' ) ),
 					'notice_type'   => 'error',
 				);
 			}
@@ -121,7 +121,7 @@ function frl_process_plugin_actions() {
 				frl_log( 'Admin action handler function not found: frl_handle_action_clear_cache_group' );
 				$result = array(
 					'success'       => false,
-					'message_parts' => array( __( 'Action handler missing.', FRL_PREFIX ) ),
+					'message_parts' => array( __( 'Action handler missing.', 'fralenuvole' ) ),
 					'notice_type'   => 'error',
 				);
 			}
@@ -129,7 +129,7 @@ function frl_process_plugin_actions() {
 			// Handle unknown actions
 			$result = array(
 				'success'       => false,
-				'message_parts' => array( __( 'Unknown action specified.', FRL_PREFIX ) ),
+				'message_parts' => array( __( 'Unknown action specified.', 'fralenuvole' ) ),
 				'notice_type'   => 'warning',
 			);
 		}
@@ -169,7 +169,7 @@ function frl_handle_action_clear_plugin_transients() {
 			'success'       => true,
 			'message_parts' => array(
 				sprintf(
-					__( 'Cleared %d plugin transients successfully', FRL_PREFIX ),
+					__( 'Cleared %d plugin transients successfully', 'fralenuvole' ),
 					$deleted['transients']
 				),
 			),
@@ -178,7 +178,7 @@ function frl_handle_action_clear_plugin_transients() {
 	} else {
 		return array(
 			'success'       => false,
-			'message_parts' => array( __( 'Failed to clear plugin transients.', FRL_PREFIX ) ),
+			'message_parts' => array( __( 'Failed to clear plugin transients.', 'fralenuvole' ) ),
 			'notice_type'   => 'error',
 		);
 	}
@@ -198,7 +198,7 @@ function frl_handle_action_clear_website_transients() {
 			'success'       => true,
 			'message_parts' => array(
 				sprintf(
-					__( 'Cleared %d website transients successfully', FRL_PREFIX ),
+					__( 'Cleared %d website transients successfully', 'fralenuvole' ),
 					$deleted['transients']
 				),
 			),
@@ -207,7 +207,7 @@ function frl_handle_action_clear_website_transients() {
 	} else {
 		return array(
 			'success'       => false,
-			'message_parts' => array( __( 'Failed to clear website transients.', FRL_PREFIX ) ),
+			'message_parts' => array( __( 'Failed to clear website transients.', 'fralenuvole' ) ),
 			'notice_type'   => 'error',
 		);
 	}
@@ -232,13 +232,13 @@ function frl_handle_action_clear_scripts_tags() {
 	if ( ( $step['success'] ?? false ) && is_array( $stats ) && isset( $stats['persistent'] ) ) {
 		$groups          = array_map( 'ucfirst', array_keys( $stats['groups'] ?? array() ) );
 		$message_parts[] = sprintf(
-			__( '%1$s caches cleared: %2$d persistent items deleted.', FRL_PREFIX ),
+			__( '%1$s caches cleared: %2$d persistent items deleted.', 'fralenuvole' ),
 			implode( ', ', $groups ),
 			$stats['persistent']
 		);
 		$success         = true;
 	} else {
-		$message_parts[] = __( 'Failed to clear scripts caches or get stats.', FRL_PREFIX );
+		$message_parts[] = __( 'Failed to clear scripts caches or get stats.', 'fralenuvole' );
 	}
 
 	return array(
@@ -258,13 +258,13 @@ function frl_handle_action_clear_shortcodes() {
 		$count = $deleted['persistent'] ?? 0;
 		return array(
 			'success'       => true,
-			'message_parts' => array( sprintf( __( 'Shortcodes cleared successfully (%d items).', FRL_PREFIX ), $count ) ),
+			'message_parts' => array( sprintf( __( 'Shortcodes cleared successfully (%d items).', 'fralenuvole' ), $count ) ),
 			'notice_type'   => 'success',
 		);
 	} else {
 		return array(
 			'success'       => false,
-			'message_parts' => array( __( 'Failed to clear shortcodes.', FRL_PREFIX ) ),
+			'message_parts' => array( __( 'Failed to clear shortcodes.', 'fralenuvole' ) ),
 			'notice_type'   => 'error',
 		);
 	}
@@ -280,7 +280,7 @@ function frl_handle_action_clear_cache_light() {
 	if ( ! $orchestrated['success'] ) {
 		return array(
 			'success'       => false,
-			'message_parts' => array( __( 'Failed to clear cache or get stats.', FRL_PREFIX ) ),
+			'message_parts' => array( __( 'Failed to clear cache or get stats.', 'fralenuvole' ) ),
 			'notice_type'   => 'error',
 		);
 	}
@@ -290,7 +290,7 @@ function frl_handle_action_clear_cache_light() {
 
 	if ( is_array( $stats ) ) {
 		$message_parts[] = sprintf(
-			__( 'Light cache cleared: %1$d items removed from memory, %2$d items removed from cache storage.', FRL_PREFIX ),
+			__( 'Light cache cleared: %1$d items removed from memory, %2$d items removed from cache storage.', 'fralenuvole' ),
 			$stats['runtime'] ?? 0,
 			( $stats['object_cache'] ?? 0 ) + ( $stats['transients'] ?? 0 )
 		);
@@ -303,7 +303,7 @@ function frl_handle_action_clear_cache_light() {
 
 	return array(
 		'success'       => false,
-		'message_parts' => array( __( 'Failed to clear cache or get stats.', FRL_PREFIX ) ),
+		'message_parts' => array( __( 'Failed to clear cache or get stats.', 'fralenuvole' ) ),
 		'notice_type'   => 'error',
 	);
 }
@@ -319,7 +319,7 @@ function frl_handle_action_clear_cache_all() {
 	if ( ! $orchestrated['success'] ) {
 		return array(
 			'success'       => false,
-			'message_parts' => array( __( 'Failed to clear cache or get stats.', FRL_PREFIX ) ),
+			'message_parts' => array( __( 'Failed to clear cache or get stats.', 'fralenuvole' ) ),
 			'notice_type'   => 'error',
 		);
 	}
@@ -329,7 +329,7 @@ function frl_handle_action_clear_cache_all() {
 
 	if ( is_array( $stats ) ) {
 		$message_parts[] = sprintf(
-			__( 'All caches cleared: %1$d items removed from memory, %2$d items removed from cache storage.', FRL_PREFIX ),
+			__( 'All caches cleared: %1$d items removed from memory, %2$d items removed from cache storage.', 'fralenuvole' ),
 			$stats['runtime'] ?? 0,
 			( $stats['object_cache'] ?? 0 ) + ( $stats['transients'] ?? 0 )
 		);
@@ -342,7 +342,7 @@ function frl_handle_action_clear_cache_all() {
 
 	return array(
 		'success'       => false,
-		'message_parts' => array( __( 'Failed to clear cache or get stats.', FRL_PREFIX ) ),
+		'message_parts' => array( __( 'Failed to clear cache or get stats.', 'fralenuvole' ) ),
 		'notice_type'   => 'error',
 	);
 }
@@ -359,7 +359,7 @@ function frl_handle_action_clear_wp_alloptions() {
 	if ( ! frl_has_access() ) { // Ensure user has capabilities
 		return array(
 			'success'       => false,
-			'message_parts' => array( __( 'You are not authorized to perform this action.', FRL_PREFIX ) ),
+			'message_parts' => array( __( 'You are not authorized to perform this action.', 'fralenuvole' ) ),
 			'notice_type'   => 'error',
 		);
 	}
@@ -371,7 +371,7 @@ function frl_handle_action_clear_wp_alloptions() {
 	return array(
 		'success'       => true,
 		'message_parts' => array(
-			'<strong>' . __( 'Alloptions Cache', FRL_PREFIX ) . '</strong>',
+			'<strong>' . __( 'Alloptions Cache', 'fralenuvole' ) . '</strong>',
 			__( '- WordPress alloptions cache cleared; it will reload from the database.', FRL_PREFIX ),
 		),
 		'notice_type'   => 'success',
@@ -388,7 +388,7 @@ function frl_handle_action_flush_rewrite_rules() {
 
 	return array(
 		'success'       => true,
-		'message_parts' => array( __( 'Rewrite rules flushed successfully. All caches cleared and third-party cache plugins notified.', FRL_PREFIX ) ),
+		'message_parts' => array( __( 'Rewrite rules flushed successfully. All caches cleared and third-party cache plugins notified.', 'fralenuvole' ) ),
 		'notice_type'   => 'success',
 	);
 }

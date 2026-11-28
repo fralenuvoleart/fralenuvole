@@ -67,7 +67,7 @@ Practical consequence: a checkbox option reads back as `'1'`/`'0'`, so test it w
 1. Removes any stale `pre_option_frl_x` filter from a previous write in the same request (this also removes a third-party filter on that exact hook; the `frl_` namespace makes that unlikely).
 2. Normalizes the value and writes it with `update_option()`.
 3. If `$clear_cache` is true, clears the `all_options` snapshot key so the next request re-reads. Editing `header_html`/`footer_html` also clears only the two HTML cache keys that depend on them (not the whole HTML group).
-4. Adds a `pre_option_frl_x` filter returning the new value, so any native `get_option( 'frl_x' )` later in the **same request** sees the fresh value.
+4. Records the normalized value in `$written_values` (`frl_option_written_values()`), so `frl_get_option()` sees the fresh value in the **same request** even when `$clear_cache` is false (native `get_option()` is already refreshed by `update_option()`).
 
 Note: `update_option()` returns false when the value did not actually change. So a `false` return from `frl_update_option()` means "not written", not necessarily "failed".
 
@@ -79,7 +79,7 @@ Plugin options default to `autoload = 'no'`. This matters because WordPress load
 
 Keep `autoload = 'yes'` **only** for an option read via native `get_option()` on a hot path. Today these are the subsystem-disable gate flags — read at bootstrap so the first gate check does not trigger the full options load: `disable_plugin`, `disable_cache`, `disable_environment`, `disable_rewriter`, `disable_translator`.
 
-Because `update_option()` does not change the autoload flag when the value is unchanged, an activation step (`frl_migrate_option_autoload()`) refreshes existing rows with a direct column update. Re-activate the plugin after deploy so this runs.
+Because `update_option()` does not change the autoload flag when the value is unchanged, `frl_migrate_option_autoload()` refreshes existing rows with a direct column update — triggered automatically on activation and on version upgrades via `frl_run_upgrades()`.
 
 ---
 

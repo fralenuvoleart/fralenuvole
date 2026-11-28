@@ -119,14 +119,15 @@ function frl_thirdparty_admin_scripts() {
  * admin_enqueue_scripts — wp_print_scripts is the last point before the
  * head scripts are printed where the dequeue still takes effect.
  *
- * This site defines no ACPT conditional visibility rules, so the script is
- * pure overhead. NOTE: if conditional visibility rules are ever added to
- * ACPT fields, remove this dequeue or they will not toggle live in the
- * editor (front-end rendering is unaffected).
+ * Dequeue ACPT conditional visibility scripts in the block editor when unused.
+ * Disable via add_filter( 'frl_thirdparty_dequeue_acpt_conditional_rules', '__return_false' ).
  *
  * @return void
  */
 function frl_thirdparty_dequeue_acpt_conditional_rules(): void {
+	if ( ! apply_filters( 'frl_thirdparty_dequeue_acpt_conditional_rules', true ) ) {
+		return;
+	}
 	if ( ! frl_is_thirdparty_plugin_active( 'advanced-custom-post-type/advanced-custom-post-type.php' ) ) {
 		return;
 	}
@@ -511,7 +512,7 @@ function frl_thirdparty_admin_bar_cache_warmer( $data ) {
 
 	$data['menu_primary']['cache_trigger_cache_warmer'] = array(
 		'id'     => FRL_PREFIX . '-menu-child-trigger_cache_warmer',
-		'title'  => __( 'Warm Server Cache', FRL_PREFIX ),
+		'title'  => __( 'Warm Server Cache', 'fralenuvole' ),
 		'href'   => add_query_arg( FRL_PREFIX . '_action', 'trigger_cache_warmer' ),
 		'parent' => $parent_id,
 		'meta'   => array(
@@ -552,7 +553,7 @@ function frl_thirdparty_handle_trigger_cache_warmer() {
 	if ( empty( $cache_warmer_url ) ) {
 		return array(
 			'success'       => false,
-			'message_parts' => array( __( 'Cache warmer URL not configured.', FRL_PREFIX ) ),
+			'message_parts' => array( __( 'Cache warmer URL not configured.', 'fralenuvole' ) ),
 			'notice_type'   => 'error',
 		);
 	}
@@ -560,7 +561,7 @@ function frl_thirdparty_handle_trigger_cache_warmer() {
 	if ( frl_is_already_running( __FUNCTION__ ) ) {
 		return array(
 			'success'       => true,
-			'message_parts' => array( __( 'Cache warmer already triggered in this request.', FRL_PREFIX ) ),
+			'message_parts' => array( __( 'Cache warmer already triggered in this request.', 'fralenuvole' ) ),
 			'notice_type'   => 'info',
 		);
 	}
@@ -579,7 +580,7 @@ function frl_thirdparty_handle_trigger_cache_warmer() {
 			'success'       => false,
 			'message_parts' => array(
 				sprintf(
-					__( 'Cache warmer request failed: %s', FRL_PREFIX ),
+					__( 'Cache warmer request failed: %s', 'fralenuvole' ),
 					$response->get_error_message()
 				),
 			),
@@ -595,7 +596,7 @@ function frl_thirdparty_handle_trigger_cache_warmer() {
 			'success'       => false,
 			'message_parts' => array(
 				sprintf(
-					__( 'Cache warmer returned HTTP %d.', FRL_PREFIX ),
+					__( 'Cache warmer returned HTTP %d.', 'fralenuvole' ),
 					$http_code
 				),
 			),
@@ -607,7 +608,7 @@ function frl_thirdparty_handle_trigger_cache_warmer() {
 		'success'       => true,
 		'message_parts' => array(
 			sprintf(
-				__( 'Cache warmer triggered (HTTP %d).', FRL_PREFIX ),
+				__( 'Cache warmer triggered (HTTP %d).', 'fralenuvole' ),
 				$http_code
 			),
 		),

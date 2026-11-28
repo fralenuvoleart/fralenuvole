@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Module Name: Custom Fields
+ * Core Translator: Custom Fields & Options
  * Description: Automatic translation for ACF and other custom fields.
  */
 
@@ -28,7 +28,7 @@ function frl_translator_init(): void {
 	}
 
 	// Register block translation on render_block at priority 10.
-	// This resolves {{text}} and [[permalink]] delimiters before
+	// This resolves {{text}} and ##permalink## delimiters before
 	// apply_shortcodes runs at priority 20. Guarded by
 	// frl_is_valid_frontend_page_request() inside the callback to
 	// skip REST, admin, CLI, and cron requests.
@@ -72,7 +72,7 @@ function frl_translator_init(): void {
 }
 
 /**
- * Translates {{text}} and [[permalink]] delimiters in block content.
+ * Translates {{text}} and ##permalink## delimiters in block content.
  *
  * Registered on 'render_block' at priority 10 — runs before
  * 'apply_shortcodes' at priority 20, ensuring shortcode output is not

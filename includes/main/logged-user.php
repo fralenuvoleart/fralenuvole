@@ -210,10 +210,10 @@ function frl_admin_bar_add_menu_primary( $data ) {
 		);
 
 		if ( $log_count > 0 ) {
-			$data['menu_primary']['debug_log']['title'] = '<span class="debug-log-text">' . __( 'Debug Log', FRL_PREFIX ) . '</span><span class="' . FRL_PREFIX . '-count-bubble">' . number_format_i18n( $log_count ) . '</span>';
+			$data['menu_primary']['debug_log']['title'] = '<span class="debug-log-text">' . __( 'Debug Log', 'fralenuvole' ) . '</span><span class="' . FRL_PREFIX . '-count-bubble">' . number_format_i18n( $log_count ) . '</span>';
 		} else {
 			// Still add the menu item but without count
-			$data['menu_primary']['debug_log']['title'] = __( 'Debug Log', FRL_PREFIX );
+			$data['menu_primary']['debug_log']['title'] = __( 'Debug Log', 'fralenuvole' );
 		}
 	}
 
@@ -228,22 +228,22 @@ function frl_admin_bar_add_menu_primary( $data ) {
 	// Cache management links
 	$cache_links = array(
 		'clear_scripts_tags' => array(
-			'title' => __( 'Clear CSS/JS Caches', FRL_PREFIX ),
+			'title' => __( 'Clear CSS/JS Caches', 'fralenuvole' ),
 			'alt'   => 'Clear Critical CSS and all Scripts Tags Caches',
 			'caps'  => '',
 		),
 		'clear_shortcodes'   => array(
-			'title' => __( 'Clear Shortcodes Caches', FRL_PREFIX ),
+			'title' => __( 'Clear Shortcodes Caches', 'fralenuvole' ),
 			'alt'   => 'Clear all Shortcodes Caches',
 			'caps'  => '',
 		),
 		'clear_cache_light'  => array(
-			'title' => __( 'Clear Caches (Light)', FRL_PREFIX ),
+			'title' => __( 'Clear Caches (Light)', 'fralenuvole' ),
 			'alt'   => 'Clear all plugin caches except Heavy Groups',
 			'caps'  => 'superadmin',
 		),
 		'clear_cache_all'    => array(
-			'title' => __( 'Clear Caches (All)', FRL_PREFIX ),
+			'title' => __( 'Clear Caches (All)', 'fralenuvole' ),
 			'alt'   => 'Clear all plugin caches including: ' . implode( ', ', array_map( 'ucfirst', FRL_CACHE_HEAVY_GROUPS ) ),
 			'caps'  => 'superadmin',
 		),
@@ -286,7 +286,7 @@ function frl_admin_bar_add_menu_secondary( $data ) {
 		'title' => '',
 		'meta'  => array(
 			'class'  => $secondary_id,
-			'title'  => __( 'Website Links', FRL_PREFIX ),
+			'title'  => __( 'Website Links', 'fralenuvole' ),
 			'target' => '_blank',
 		),
 	);

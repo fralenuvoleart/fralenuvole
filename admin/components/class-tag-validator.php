@@ -1427,8 +1427,8 @@ class Frl_Tag_Validator {
 			$output                 .= $this->render_tag_validation_results( $validation_results, $url_to_validate );
 		} elseif ( $reject_reason !== '' ) {
 			$message = 'nonce' === $reject_reason
-				? __( 'Security check failed. Please reload the page and try again.', FRL_PREFIX )
-				: __( 'That URL cannot be validated. Only pages on this site can be checked.', FRL_PREFIX );
+				? __( 'Security check failed. Please reload the page and try again.', 'fralenuvole' )
+				: __( 'That URL cannot be validated. Only pages on this site can be checked.', 'fralenuvole' );
 			$output .= '<p class="tag-validator-error">' . esc_html( $message ) . '</p>';
 		} else {
 			$output .= '<p>Enter a URL and click <strong>Validate Tags</strong> to check for the presence of predefined HTML tags.</p>';

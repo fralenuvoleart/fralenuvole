@@ -14,7 +14,7 @@ Documents the plugin's access control model — capabilities, nonce verification
 
 ## `FRL_MODE` Behavior
 
-Defined via `?frlmode=<mode>` URL parameter or `define('FRL_MODE', '<mode>')` in `wp-config.php`. URL parameter takes precedence.
+Defined via `?frlmode=<mode>` URL parameter or `define('FRL_MODE', '<mode>')` in `wp-config.php`. The `wp-config.php` constant takes precedence over the URL parameter.
 
 | Mode | Effect on Access Control |
 |------|------------------------|

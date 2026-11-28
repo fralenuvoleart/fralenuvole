@@ -925,7 +925,7 @@ class Frl_UI_Renderer {
 
 		// Append restriction message and hidden input if field is restricted and user cannot edit
 		if ( $is_restricted_field && ! $current_user_can_edit ) {
-			$output .= '<p class="frl-restricted-message">' . esc_html__( 'Critical field restricted to plugin admin', FRL_PREFIX ) . '</p>';
+			$output .= '<p class="frl-restricted-message">' . esc_html__( 'Critical field restricted to plugin admin', 'fralenuvole' ) . '</p>';
 			if ( ! empty( $original_field_key ) ) { // Ensure key is present before creating hidden input
 				$output .= '<input type="hidden" name="' . esc_attr( frl_prefix( 'field_restricted' ) ) . '[]" value="' . esc_attr( $original_field_key ) . '" />';
 			}

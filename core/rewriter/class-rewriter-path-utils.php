@@ -274,7 +274,7 @@ final class Frl_Rewriter_Path_Utils {
 	/**
 	 * Autoloaded hash of the registered public CPT/taxonomy rewrite slugs.
 	 *
-	 * Written only when the set changes, so registered_post_type/registered_taxonomy
+	 * Written only when the set changes, so the single init/99 check
 	 * can detect a stale exclusion list with one autoloaded read and no option write.
 	 */
 	const REGISTERED_SLUGS_HASH_OPTION = '_' . FRL_PREFIX . '_rewriter_slugs_hash';

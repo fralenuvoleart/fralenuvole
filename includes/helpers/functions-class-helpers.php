@@ -37,7 +37,7 @@ function frl_cache_is_loaded() {
 }
 
 /**
- * Check if the cache system is currently bypassed (due to settings or ?nocache).
+ * Check if the cache system is currently bypassed (due to settings or ?frlmode=nocache).
  *
  * @return bool True if cache is bypassed, false otherwise.
  */

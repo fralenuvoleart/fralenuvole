@@ -364,7 +364,7 @@ class Frl_Cache_Display {
 		// Self-documenting note so the Count/Size provenance isn't forgotten.
 		$note = '<p class="description frl-cache-metrics-note">' . esc_html__(
 			'Count: adminui ≈1 h (refreshes with dashboard). Size: staticdata 24 h (heavy computation, survives dashboard refreshes).',
-			FRL_PREFIX
+			'fralenuvole'
 		) . '</p>';
 
 		return $table . $note;
@@ -456,7 +456,7 @@ class Frl_Cache_Display {
 			// Use simple array structure for content
 			$table_rows .= frl_ui_render_multi_column_row(
 				array(
-					esc_html__( 'No plugin transients found.', FRL_PREFIX ), // First col content
+					esc_html__( 'No plugin transients found.', 'fralenuvole' ), // First col content
 					'', // Empty cols to match structure
 					'',
 					'',

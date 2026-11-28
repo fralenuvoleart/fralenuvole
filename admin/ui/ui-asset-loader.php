@@ -110,8 +110,8 @@ function frl_asset_loader_scripts(): void {
 			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 			'nonce'   => frl_create_nonce( 'docs_content' ),
 			'strings' => array(
-				'loading' => esc_js( __( 'Loading…', FRL_PREFIX ) ),
-				'error'   => esc_js( __( 'Error loading document.', FRL_PREFIX ) ),
+				'loading' => esc_js( __( 'Loading…', 'fralenuvole' ) ),
+				'error'   => esc_js( __( 'Error loading document.', 'fralenuvole' ) ),
 			),
 		)
 	);
@@ -141,12 +141,12 @@ function frl_asset_loader_scripts(): void {
 			'importNonce'           => frl_create_nonce( 'ajax_import_nonce' ),
 			'translationNonce'      => frl_create_nonce( 'ajax_translation_nonce' ),
 			'strings'               => array(
-				'selectFile'             => esc_js( __( 'Please select a file to import.', FRL_PREFIX ) ),
-				'unknownError'           => esc_js( __( 'Unknown error', FRL_PREFIX ) ),
-				'importError'            => esc_js( __( 'Error during import: ', FRL_PREFIX ) ),
-				'importRetry'            => esc_js( __( 'Error during import. Please try again.', FRL_PREFIX ) ),
-				'translationImportError' => esc_js( __( 'Error during translation import: ', FRL_PREFIX ) ),
-				'translationRetry'       => esc_js( __( 'Error during translation import. Please try again.', FRL_PREFIX ) ),
+				'selectFile'             => esc_js( __( 'Please select a file to import.', 'fralenuvole' ) ),
+				'unknownError'           => esc_js( __( 'Unknown error', 'fralenuvole' ) ),
+				'importError'            => esc_js( __( 'Error during import: ', 'fralenuvole' ) ),
+				'importRetry'            => esc_js( __( 'Error during import. Please try again.', 'fralenuvole' ) ),
+				'translationImportError' => esc_js( __( 'Error during translation import: ', 'fralenuvole' ) ),
+				'translationRetry'       => esc_js( __( 'Error during translation import. Please try again.', 'fralenuvole' ) ),
 			),
 		)
 	);

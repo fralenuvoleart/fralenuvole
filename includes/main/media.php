@@ -192,10 +192,10 @@ function frl_add_avatar_upload_field( $user ) {
 	$avatar_id  = frl_get_user_meta( $user->ID, 'avatar' );
 	$avatar_url = $avatar_id ? wp_get_attachment_image_url( $avatar_id, 'thumbnail' ) : '';
 	?>
-	<h3><?php _e( 'Custom Avatar', FRL_PREFIX ); ?></h3>
+	<h3><?php _e( 'Custom Avatar', 'fralenuvole' ); ?></h3>
 	<table class="form-table">
 		<tr>
-			<th><label for="custom_avatar"><?php _e( 'Upload Avatar', FRL_PREFIX ); ?></label></th>
+			<th><label for="custom_avatar"><?php _e( 'Upload Avatar', 'fralenuvole' ); ?></label></th>
 			<td>
 				<div class="custom-avatar-container">
 					<div class="custom-avatar-preview" style="margin-bottom: 10px;">
@@ -204,11 +204,11 @@ function frl_add_avatar_upload_field( $user ) {
 						<?php endif; ?>
 					</div>
 					<input type="hidden" name="<?php echo FRL_PREFIX; ?>_avatar_id" id="<?php echo FRL_PREFIX; ?>_avatar_id" value="<?php echo esc_attr( $avatar_id ); ?>">
-					<button type="button" class="button" id="upload_avatar_button"><?php _e( 'Upload Image', FRL_PREFIX ); ?></button>
+					<button type="button" class="button" id="upload_avatar_button"><?php _e( 'Upload Image', 'fralenuvole' ); ?></button>
 					<?php if ( $avatar_id ) : ?>
-						<button type="button" class="button" id="remove_avatar_button"><?php _e( 'Remove', FRL_PREFIX ); ?></button>
+						<button type="button" class="button" id="remove_avatar_button"><?php _e( 'Remove', 'fralenuvole' ); ?></button>
 					<?php endif; ?>
-					<p class="description"><?php _e( 'Upload a custom avatar image. Recommended size: 300x300px.', FRL_PREFIX ); ?></p>
+					<p class="description"><?php _e( 'Upload a custom avatar image. Recommended size: 300x300px.', 'fralenuvole' ); ?></p>
 				</div>
 
 				<script>
@@ -227,9 +227,9 @@ function frl_add_avatar_upload_field( $user ) {
 
 							// Create a new media frame
 							frame = wp.media({
-								title: '<?php echo esc_js( __( 'Select or Upload Avatar', FRL_PREFIX ) ); ?>',
+								title: '<?php echo esc_js( __( 'Select or Upload Avatar', 'fralenuvole' ) ); ?>',
 								button: {
-									text: '<?php echo esc_js( __( 'Use this image', FRL_PREFIX ) ); ?>'
+									text: '<?php echo esc_js( __( 'Use this image', 'fralenuvole' ) ); ?>'
 								},
 								library: {
 									type: 'image'
@@ -247,7 +247,7 @@ function frl_add_avatar_upload_field( $user ) {
 
 								// Add remove button if not present
 								if ($('#remove_avatar_button').length === 0) {
-									$('.custom-avatar-container #upload_avatar_button').after(' <button type="button" class="button" id="remove_avatar_button"><?php echo esc_js( __( 'Remove', FRL_PREFIX ) ); ?></button>');
+									$('.custom-avatar-container #upload_avatar_button').after(' <button type="button" class="button" id="remove_avatar_button"><?php echo esc_js( __( 'Remove', 'fralenuvole' ) ); ?></button>');
 								}
 							});
 

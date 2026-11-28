@@ -1596,13 +1596,6 @@ class Frl_Cache_Manager {
 		frl_get_option( '__reset__' );
 		++$stats['runtime'];
 
-		// No pre_option_frl_* filter removal needed here — frl_update_option()
-		// already calls remove_all_filters() before each write, and
-		// frl_get_plugin_options_db() reads directly from $wpdb.
-
-		// If reset_options_caches are called multiple times
-		// for the 'options' group in a single request, the operations
-		// wp_cache_delete('alloptions', 'options') and frl_get_option('__reset__') are idempotent and relatively cheap, with minimal impact.
 		frl_is_already_running( __CLASS__, true );
 	}
 

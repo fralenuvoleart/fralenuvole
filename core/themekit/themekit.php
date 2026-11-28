@@ -232,10 +232,10 @@ function frl_themekit_frontend_body_classes( $classes ) {
  */
 function frl_themekit_register_patterns_categories() {
 	$category_labels = array(
-		'sections'  => __( 'Sections', FRL_PREFIX ),
-		'queries'   => __( 'Queries', FRL_PREFIX ),
-		'ACF'       => __( 'ACF', FRL_PREFIX ),
-		'editorial' => __( 'Editorial', FRL_PREFIX ),
+		'sections'  => __( 'Sections', 'fralenuvole' ),
+		'queries'   => __( 'Queries', 'fralenuvole' ),
+		'ACF'       => __( 'ACF', 'fralenuvole' ),
+		'editorial' => __( 'Editorial', 'fralenuvole' ),
 	);
 
 	foreach ( FRL_THEMEKIT_PATTERNS_CATEGORIES as $category ) {

@@ -804,7 +804,7 @@ final class Frl_Translation_Service {
 	/**
 	 * Extract translatable patterns from block content for stable cache keys.
 	 *
-	 * Returns a sorted, deduplicated list of all {{...}} and [[...]] patterns.
+	 * Returns a sorted, deduplicated list of all {{...}} and ##...## patterns.
 	 * The cache key is derived from this list, not from the full HTML, making
 	 * it immune to dynamic values injected by third-party plugins.
 	 *

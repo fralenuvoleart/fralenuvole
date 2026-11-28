@@ -46,7 +46,7 @@ class Frl_Metabox {
 		foreach ( $this->screens as $s ) {
 			add_meta_box(
 				FRL_PREFIX . '-metabox',
-				__( 'Guidelines', FRL_PREFIX ),
+				__( 'Guidelines', 'fralenuvole' ),
 				array( $this, 'meta_box_callback' ),
 				$s,
 				'side',
@@ -70,7 +70,7 @@ class Frl_Metabox {
 		if ( file_exists( $file_path ) ) {
 			include $file_path;
 		} else {
-			echo '<p>' . esc_html__( 'Guidelines not available', FRL_PREFIX ) . '</p>';
+			echo '<p>' . esc_html__( 'Guidelines not available', 'fralenuvole' ) . '</p>';
 		}
 
 		wp_nonce_field( 'metabox_nonce', 'metabox_nonce_field' );

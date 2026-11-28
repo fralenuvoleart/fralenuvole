@@ -32,7 +32,7 @@ add_action( 'init', 'frl_log_capture', 12, 0 );
 add_filter( 'auth_cookie_expiration', 'frl_extend_admin_cookie', 10, 1 );
 
 /**
- * Trigegrs to capture debug log diagnostic data
+ * Triggers to capture debug log diagnostic data
  */
 function frl_log_capture() {
 	// Debug logging Hooks

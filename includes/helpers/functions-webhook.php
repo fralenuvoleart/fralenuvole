@@ -187,9 +187,7 @@ function frl_webhook_dispatch_handler( array $args ): void {
 
 
 /**
- * Dispatches a webhook via cURL. Same cURL options/timeouts/failure-logging
- * behavior as the original frl_wsf_execute_webhook_submission() — only the
- * log message text now references frl_send_webhook() (cosmetic only).
+ * Dispatches a JSON webhook POST request via wp_remote_post().
  *
  * @param string      $url            Webhook endpoint URL.
  * @param array       $data           Payload to send.

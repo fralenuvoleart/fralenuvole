@@ -17,17 +17,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 function frl_post_ajax_import_translations() {
 	// Verify nonce
 	if ( ! isset( $_POST['security'] ) || ! frl_verify_nonce( $_POST['security'], 'ajax_translation_nonce' ) ) {
-		wp_send_json_error( array( 'message' => __( 'Security check failed.', FRL_PREFIX ) ) );
+		wp_send_json_error( array( 'message' => __( 'Security check failed.', 'fralenuvole' ) ) );
 	}
 
 	// Verify capability - this writes term meta / polylang_wpml_strings option, restricted to admins.
 	if ( ! frl_has_access() ) {
-		wp_send_json_error( array( 'message' => __( 'You do not have sufficient permissions to perform this action.', FRL_PREFIX ) ) );
+		wp_send_json_error( array( 'message' => __( 'You do not have sufficient permissions to perform this action.', 'fralenuvole' ) ) );
 	}
 
 	// Check for upload errors
 	if ( ! isset( $_FILES['translation_file'] ) ) {
-		wp_send_json_error( array( 'message' => __( 'No file data received.', FRL_PREFIX ) ) );
+		wp_send_json_error( array( 'message' => __( 'No file data received.', 'fralenuvole' ) ) );
 	}
 
 	if ( $_FILES['translation_file']['error'] !== UPLOAD_ERR_OK ) {
@@ -50,7 +50,7 @@ function frl_post_ajax_import_translations() {
 	}
 
 	if ( ! isset( $_FILES['translation_file']['tmp_name'] ) || empty( $_FILES['translation_file']['tmp_name'] ) ) {
-		wp_send_json_error( array( 'message' => __( 'No file uploaded.', FRL_PREFIX ) ) );
+		wp_send_json_error( array( 'message' => __( 'No file uploaded.', 'fralenuvole' ) ) );
 	}
 
 	$file = $_FILES['translation_file']['tmp_name'];
@@ -58,32 +58,32 @@ function frl_post_ajax_import_translations() {
 	try {
 		$json = file_get_contents( $file );
 		if ( empty( $json ) ) {
-			wp_send_json_error( array( 'message' => __( 'File is empty.', FRL_PREFIX ) ) );
+			wp_send_json_error( array( 'message' => __( 'File is empty.', 'fralenuvole' ) ) );
 		}
 
 		// Verify it's valid JSON
 		$test_decode = json_decode( $json, true );
 		if ( $test_decode === null ) {
-			wp_send_json_error( array( 'message' => __( 'Invalid JSON file. JSON parsing error: ', FRL_PREFIX ) . json_last_error_msg() ) );
+			wp_send_json_error( array( 'message' => __( 'Invalid JSON file. JSON parsing error: ', 'fralenuvole' ) . json_last_error_msg() ) );
 		}
 
 		// Additional validation of JSON structure
 		if ( ! is_array( $test_decode ) ) {
-			wp_send_json_error( array( 'message' => __( 'Invalid file format: JSON content is not an object.', FRL_PREFIX ) ) );
+			wp_send_json_error( array( 'message' => __( 'Invalid file format: JSON content is not an object.', 'fralenuvole' ) ) );
 		}
 
 		// Check for required keys in the translation file
 		if ( ! isset( $test_decode['termmeta'] ) && ! isset( $test_decode['wpml_strings'] ) ) {
 			wp_send_json_error(
 				array(
-					'message' => __( 'Invalid translation file structure. Missing required data.', FRL_PREFIX ),
+					'message' => __( 'Invalid translation file structure. Missing required data.', 'fralenuvole' ),
 				)
 			);
 		}
 
 		$results = frl_import_translation_strings( $json );
 		if ( ! $results ) {
-			wp_send_json_error( array( 'message' => __( 'Error processing translations.', FRL_PREFIX ) ) );
+			wp_send_json_error( array( 'message' => __( 'Error processing translations.', 'fralenuvole' ) ) );
 		}
 
 		// Check for critical errors
@@ -114,7 +114,7 @@ function frl_post_ajax_import_translations() {
 			)
 		);
 	} catch ( Exception $e ) {
-		wp_send_json_error( array( 'message' => __( 'Error during import: ', FRL_PREFIX ) . $e->getMessage() ) );
+		wp_send_json_error( array( 'message' => __( 'Error during import: ', 'fralenuvole' ) . $e->getMessage() ) );
 	}
 }
 
@@ -126,12 +126,12 @@ function frl_post_ajax_import_translations() {
 function frl_post_export_settings() {
 	// Verify nonce
 	if ( ! isset( $_GET['nonce'] ) || ! frl_verify_nonce( $_GET['nonce'], 'export_settings_nonce' ) ) {
-		wp_die( __( 'Security check failed.', FRL_PREFIX ) );
+		wp_die( __( 'Security check failed.', 'fralenuvole' ) );
 	}
 
 	// Make sure user has correct permissions
 	if ( ! frl_has_access() ) {
-		wp_die( __( 'You do not have sufficient permissions to access this page.', FRL_PREFIX ) );
+		wp_die( __( 'You do not have sufficient permissions to access this page.', 'fralenuvole' ) );
 	}
 
 	// Get plugin options and prepare for export.
@@ -165,12 +165,12 @@ function frl_post_export_settings() {
 function frl_post_export_translations() {
 	// Verify nonce
 	if ( ! isset( $_GET['nonce'] ) || ! frl_verify_nonce( $_GET['nonce'], 'export_translations_nonce' ) ) {
-		wp_die( __( 'Security check failed.', FRL_PREFIX ) );
+		wp_die( __( 'Security check failed.', 'fralenuvole' ) );
 	}
 
 	// Make sure user has correct permissions
 	if ( ! frl_has_access() ) {
-		wp_die( __( 'You do not have sufficient permissions to access this page.', FRL_PREFIX ) );
+		wp_die( __( 'You do not have sufficient permissions to access this page.', 'fralenuvole' ) );
 	}
 
 	// Get translation strings
@@ -203,18 +203,18 @@ function frl_post_export_translations() {
 function frl_post_ajax_import_settings() {
 	// Verify nonce
 	if ( ! isset( $_POST['security'] ) || ! frl_verify_nonce( $_POST['security'], 'ajax_import_nonce' ) ) {
-		wp_send_json_error( array( 'message' => __( 'Security check failed.', FRL_PREFIX ) ) );
+		wp_send_json_error( array( 'message' => __( 'Security check failed.', 'fralenuvole' ) ) );
 	}
 
 	// Verify capability - this writes arbitrary frl_-prefixed options (including raw-echoed
 	// header_html/footer_html), so it must be restricted to admins, same as the export handlers.
 	if ( ! frl_has_access() ) {
-		wp_send_json_error( array( 'message' => __( 'You do not have sufficient permissions to perform this action.', FRL_PREFIX ) ) );
+		wp_send_json_error( array( 'message' => __( 'You do not have sufficient permissions to perform this action.', 'fralenuvole' ) ) );
 	}
 
 	// Check for upload errors
 	if ( ! isset( $_FILES['import_file'] ) ) {
-		wp_send_json_error( array( 'message' => __( 'No file data received.', FRL_PREFIX ) ) );
+		wp_send_json_error( array( 'message' => __( 'No file data received.', 'fralenuvole' ) ) );
 	}
 
 	if ( $_FILES['import_file']['error'] !== UPLOAD_ERR_OK ) {
@@ -237,7 +237,7 @@ function frl_post_ajax_import_settings() {
 	}
 
 	if ( ! isset( $_FILES['import_file']['tmp_name'] ) || empty( $_FILES['import_file']['tmp_name'] ) ) {
-		wp_send_json_error( array( 'message' => __( 'No file uploaded.', FRL_PREFIX ) ) );
+		wp_send_json_error( array( 'message' => __( 'No file uploaded.', 'fralenuvole' ) ) );
 	}
 
 	$file = $_FILES['import_file']['tmp_name'];
@@ -245,22 +245,22 @@ function frl_post_ajax_import_settings() {
 	try {
 		$file_content = file_get_contents( $file );
 		if ( empty( $file_content ) ) {
-			wp_send_json_error( array( 'message' => __( 'File is empty.', FRL_PREFIX ) ) );
+			wp_send_json_error( array( 'message' => __( 'File is empty.', 'fralenuvole' ) ) );
 		}
 
 		// Verify it's valid JSON
 		$settings = json_decode( $file_content, true );
 		if ( $settings === null ) {
-			wp_send_json_error( array( 'message' => __( 'Invalid JSON file. JSON parsing error: ', FRL_PREFIX ) . json_last_error_msg() ) );
+			wp_send_json_error( array( 'message' => __( 'Invalid JSON file. JSON parsing error: ', 'fralenuvole' ) . json_last_error_msg() ) );
 		}
 
 		// Additional validation of JSON structure
 		if ( ! is_array( $settings ) ) {
-			wp_send_json_error( array( 'message' => __( 'Invalid file format: JSON content is not an object.', FRL_PREFIX ) ) );
+			wp_send_json_error( array( 'message' => __( 'Invalid file format: JSON content is not an object.', 'fralenuvole' ) ) );
 		}
 
 		if ( empty( $settings ) ) {
-			wp_send_json_error( array( 'message' => __( 'Invalid settings file format: No settings found.', FRL_PREFIX ) ) );
+			wp_send_json_error( array( 'message' => __( 'Invalid settings file format: No settings found.', 'fralenuvole' ) ) );
 		}
 
 		$known_options = array();
@@ -302,7 +302,7 @@ function frl_post_ajax_import_settings() {
 		}
 
 		if ( empty( $updates ) ) {
-			wp_send_json_error( array( 'message' => __( 'No valid settings found in import file.', FRL_PREFIX ) ) );
+			wp_send_json_error( array( 'message' => __( 'No valid settings found in import file.', 'fralenuvole' ) ) );
 		}
 
 		// Use batch update function with force_update=true for imports.
@@ -312,8 +312,8 @@ function frl_post_ajax_import_settings() {
 		do_action( 'frl_settings_updated', $updates );
 
 		$message = $imported > 0
-			? sprintf( __( '%d plugin options were successfully imported.', FRL_PREFIX ), $imported )
-			: __( 'All settings were already up to date (0 changed).', FRL_PREFIX );
+			? sprintf( __( '%d plugin options were successfully imported.', 'fralenuvole' ), $imported )
+			: __( 'All settings were already up to date (0 changed).', 'fralenuvole' );
 
 		// Add success notice for when page reloads
 		frl_add_admin_notice( $message, 'success' );
@@ -325,7 +325,7 @@ function frl_post_ajax_import_settings() {
 			)
 		);
 	} catch ( Exception $e ) {
-		wp_send_json_error( array( 'message' => __( 'Error reading import file: ', FRL_PREFIX ) . $e->getMessage() ) );
+		wp_send_json_error( array( 'message' => __( 'Error reading import file: ', 'fralenuvole' ) . $e->getMessage() ) );
 	}
 }
 

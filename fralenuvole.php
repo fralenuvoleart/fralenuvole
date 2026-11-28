@@ -35,10 +35,19 @@ if ( defined( 'FRL_MODE' ) && FRL_MODE === 'disable' ) {
 // Load lifecycle hooks after bootstrap
 require_once FRL_DIR_PATH . 'includes/plugin-lifecycle.php';
 
-// Register lifecycle hooks (callbacks defined in includes/lifecycle.php)
+// Register lifecycle hooks (callbacks defined in includes/plugin-lifecycle.php)
 register_activation_hook( __FILE__, 'frl_activate_plugin' );
 register_deactivation_hook( __FILE__, 'frl_deactivate_plugin' );
 register_uninstall_hook( __FILE__, 'frl_uninstall_plugin' );
+
+add_action(
+	'init',
+	static function (): void {
+		load_plugin_textdomain( 'fralenuvole', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
+	},
+	1,
+	0
+);
 
 add_action(
 	'plugins_loaded',

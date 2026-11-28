@@ -202,7 +202,7 @@ class Frl_Environment_Manager {
 
 			// If config is null, log the issue (already logged in get_domain_config) and exit early.
 			if ( $config === null ) {
-				$results['message'] = __( 'Could not determine environment configuration.', FRL_PREFIX );
+				$results['message'] = __( 'Could not determine environment configuration.', 'fralenuvole' );
 				return $force ? $results : null; // Return results if forced
 			}
 
@@ -308,7 +308,7 @@ class Frl_Environment_Manager {
 				// Clear throttle on state change or force
 				frl_cache_clear( self::CACHE_GROUP, self::CACHE_KEY_LAST_CHECK );
 
-				$results['message'] = __( 'Environment settings applied.', FRL_PREFIX );
+				$results['message'] = __( 'Environment settings applied.', 'fralenuvole' );
 
 				// Finalize: optional website transients purge and single log at the end of the routine
 				if ( ( $state_changed && ! $force ) || $is_migrate ) {
@@ -331,7 +331,7 @@ class Frl_Environment_Manager {
 					}
 				}
 			} else {
-				$results['message'] = __( 'Environment settings check skipped (no state change detected).', FRL_PREFIX );
+				$results['message'] = __( 'Environment settings check skipped (no state change detected).', 'fralenuvole' );
 			}
 
 			// Store result in transient cache for 5 minutes unless forced (only when state changed)

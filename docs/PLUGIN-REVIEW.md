@@ -10,9 +10,9 @@ On warm cache, the plugin adds zero database queries to frontend page renders.
 
 ## Architecture
 
-The layered caching design (runtime LRU → object cache → transients → DB) is framework-grade. The trait-based composition of `Frl_Cache_Manager` (LRU, batch, diagnostics) keeps orthogonal concerns separated. The `Frl_Cache_Operations` orchestrator handles composite cache-flush sequences cleanly.
+The layered caching design (flat runtime cache → object cache with O(1) generation counters → transients → DB) is framework-grade. The trait-based composition of `Frl_Cache_Manager` (batch, diagnostics) keeps orthogonal concerns separated. The `Frl_Cache_Operations` orchestrator handles composite cache-flush sequences cleanly.
 
-The Environment Manager's `pre_option_*` filter approach for domain-based configuration avoids writing to the database on every request. Properly throttled (60s/300s) with host-change detection as bypass.
+The Environment Manager enforces domain-based configuration via `update_option()` / `frl_update_option()` only on state change, force, or migrate mode, gated to admins with a 60s throttle and host-change bypass.
 
 The Rewriter's feature-based, self-registering architecture with priority ordering means each feature is independently loadable and testable.
 

@@ -404,7 +404,7 @@ class Frl_Settings_Fields {
 				printf( '<p class="description">%s</p>', wp_kses_post( $description ) );
 			}
 			if ( $is_restricted && ! $is_admin ) {
-				echo '<p class="frl-restricted-message">' . esc_html__( 'Critical field restricted to plugin admin', FRL_PREFIX ) . '</p>';
+				echo '<p class="frl-restricted-message">' . esc_html__( 'Critical field restricted to plugin admin', 'fralenuvole' ) . '</p>';
 				echo '<input type="hidden" name="' . esc_attr( frl_prefix( 'field_restricted' ) ) . '[]" value="' . esc_attr( $original_key ) . '" />';
 			}
 		} else {
@@ -571,7 +571,7 @@ class Frl_Settings_Fields {
 
 		// Explicit capability gate before nonce verification.
 		if ( ! frl_has_access() ) {
-			wp_die( __( 'You do not have sufficient permissions to save these settings.', FRL_PREFIX ) );
+			wp_die( __( 'You do not have sufficient permissions to save these settings.', 'fralenuvole' ) );
 		}
 
 		// Use centralized nonce verification (assuming frl_verify_admin_action_nonce handles exit on failure)
@@ -842,7 +842,7 @@ class Frl_Settings_Fields {
 				do_action( 'frl_settings_updated', $updates );
 
 				frl_add_admin_notice(
-					sprintf( __( '%d settings updated.', FRL_PREFIX ), $updated_count ),
+					sprintf( __( '%d settings updated.', 'fralenuvole' ), $updated_count ),
 					'success'
 				);
 			}
@@ -852,7 +852,7 @@ class Frl_Settings_Fields {
 		if ( ! empty( $validation_errors ) ) {
 			foreach ( $validation_errors as $field_id => $error_message ) {
 				frl_add_admin_notice(
-					__( 'Validation error for ', FRL_PREFIX ) . $field_id . ': ' . $error_message,
+					__( 'Validation error for ', 'fralenuvole' ) . $field_id . ': ' . $error_message,
 					'error'
 				);
 			}

@@ -115,16 +115,16 @@ function frl_render_user_visits_widget() {
 
 		// --- Process data and generate HTML (using echo internally) ---
 		if ( $is_filtered ) {
-			$filter_username = ! empty( $filter_user ) ? esc_html( $filter_user->user_login ) : __( 'Unknown User', FRL_PREFIX );
+			$filter_username = ! empty( $filter_user ) ? esc_html( $filter_user->user_login ) : __( 'Unknown User', 'fralenuvole' );
 			$back_url        = admin_url( 'index.php' );
 			echo '<p class="frl-visit-filter-header">';
-			echo '<a href="' . esc_url( $back_url ) . '" class="frl-back-to-all">← ' . __( 'Back to all users', FRL_PREFIX ) . '</a>';
-			echo ' <span class="frl-filtered-user">' . sprintf( __( 'Visits for: %s', FRL_PREFIX ), '<strong>' . $filter_username . '</strong>' ) . '</span>';
+			echo '<a href="' . esc_url( $back_url ) . '" class="frl-back-to-all">← ' . __( 'Back to all users', 'fralenuvole' ) . '</a>';
+			echo ' <span class="frl-filtered-user">' . sprintf( __( 'Visits for: %s', 'fralenuvole' ), '<strong>' . $filter_username . '</strong>' ) . '</span>';
 			echo '</p>';
 		}
 
 		if ( empty( $display_visits ) ) {
-			echo '<p>' . __( 'No recent user activity recorded.', FRL_PREFIX ) . '</p>';
+			echo '<p>' . __( 'No recent user activity recorded.', 'fralenuvole' ) . '</p>';
 		} else {
 			$site_tz  = wp_timezone();
 			$now_utc  = time();
@@ -145,7 +145,7 @@ function frl_render_user_visits_widget() {
 							$dt = date_create_immutable_from_format( 'Y-m-d H:i:s', (string) $visit['timestamp'], $site_tz );
 							if ( $dt ) {
 								$visit_utc     = $dt->getTimestamp();
-								$time_ago      = human_time_diff( $visit_utc, $now_utc ) . ' ' . __( 'ago', FRL_PREFIX );
+								$time_ago      = human_time_diff( $visit_utc, $now_utc ) . ' ' . __( 'ago', 'fralenuvole' );
 								$datetime_attr = esc_attr( $dt->format( 'c' ) );
 								if ( ( $now_utc - $visit_utc ) < 300 ) {
 									$is_online = true;
@@ -159,7 +159,7 @@ function frl_render_user_visits_widget() {
 					<article class="post-item<?php echo $is_online ? ' online' : ''; ?>">
 						<div class="visit-user">
 							<?php if ( ! $is_filtered && $user_id > 0 ) : ?>
-								<a href="<?php echo esc_url( add_query_arg( 'frl_visit_user', $user_id, $dash_url ) ); ?>" title="<?php echo esc_attr( sprintf( __( 'Show all visits for %s', FRL_PREFIX ), $raw_username ) ); ?>">
+								<a href="<?php echo esc_url( add_query_arg( 'frl_visit_user', $user_id, $dash_url ) ); ?>" title="<?php echo esc_attr( sprintf( __( 'Show all visits for %s', 'fralenuvole' ), $raw_username ) ); ?>">
 									<?php echo esc_html( $raw_username ); ?>
 								</a>
 							<?php else : ?>
@@ -191,7 +191,7 @@ function frl_render_user_visits_widget() {
 		}
 	} catch ( Exception $e ) {
 		frl_log( 'User Visits Widget Error: {error}', array( 'error' => $e->getMessage() ) );
-		echo '<p class="error">' . esc_html__( 'Content unavailable.', FRL_PREFIX ) . '</p>';
+		echo '<p class="error">' . esc_html__( 'Content unavailable.', 'fralenuvole' ) . '</p>';
 	}
 	// Return the captured output
 	return ob_get_clean();

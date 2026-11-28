@@ -691,7 +691,7 @@ function frl_verify_plugin_action_nonce( $action_name ) {
 function frl_verify_admin_action_nonce( $nonce_field = '_wpnonce', $nonce_action = FRL_PREFIX . '_save_options', $redirect_url_base = '', $redirect_args = array() ) {
 	// Check capability before saving plugin options.
 	if ( ! frl_has_access() ) {
-		wp_die( __( 'You do not have sufficient permissions to access this page.', FRL_PREFIX ) );
+		wp_die( __( 'You do not have sufficient permissions to access this page.', 'fralenuvole' ) );
 	}
 
 	// Verify nonce + capability.
@@ -707,7 +707,7 @@ function frl_verify_admin_action_nonce( $nonce_field = '_wpnonce', $nonce_action
 	if ( ! $verified ) {
 		// Custom error handling with admin notices and redirects
 		frl_add_admin_notice(
-			__( 'Security check failed. The form may have expired. Please try again.', FRL_PREFIX ),
+			__( 'Security check failed. The form may have expired. Please try again.', 'fralenuvole' ),
 			'error',
 			30
 		);
@@ -724,7 +724,7 @@ function frl_verify_admin_action_nonce( $nonce_field = '_wpnonce', $nonce_action
 		}
 
 		// Otherwise, just die
-		wp_die( __( 'Security check failed. Please go back and try again.', FRL_PREFIX ) );
+		wp_die( __( 'Security check failed. Please go back and try again.', 'fralenuvole' ) );
 	}
 
 	return true;
@@ -815,9 +815,9 @@ function frl_verify_simple_nonce( $action, $nonce_field = 'nonce', $source = 'GE
 		$source,
 		$cap,
 		$should_die,
-		__( 'Security check failed: Nonce not found.', FRL_PREFIX ),
-		__( 'Security check failed.', FRL_PREFIX ),
-		__( 'You do not have sufficient permissions to access this page.', FRL_PREFIX )
+		__( 'Security check failed: Nonce not found.', 'fralenuvole' ),
+		__( 'Security check failed.', 'fralenuvole' ),
+		__( 'You do not have sufficient permissions to access this page.', 'fralenuvole' )
 	);
 }
 
@@ -845,8 +845,8 @@ function frl_verify_dynamic_nonce( $pattern, $replacements = array(), $nonce_fie
 		$source,
 		$cap,
 		$should_die,
-		__( 'Security check failed: Nonce not found.', FRL_PREFIX ),
-		__( 'Security check failed.', FRL_PREFIX ),
-		__( 'You do not have permission to perform this action.', FRL_PREFIX )
+		__( 'Security check failed: Nonce not found.', 'fralenuvole' ),
+		__( 'Security check failed.', 'fralenuvole' ),
+		__( 'You do not have permission to perform this action.', 'fralenuvole' )
 	);
 }

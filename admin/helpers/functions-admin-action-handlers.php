@@ -118,13 +118,13 @@ function frl_post_action_dashboard_widgets() {
 
 			$message = $result ?
 				sprintf(
-					__( '%1$s cleared from %2$s cache', FRL_PREFIX ),
+					__( '%1$s cleared from %2$s cache', 'fralenuvole' ),
 					$key_label,
 					$widget_group
 				)
 				:
 				sprintf(
-					__( '%1$s widget could not be cleared from %2$s cache', FRL_PREFIX ),
+					__( '%1$s widget could not be cleared from %2$s cache', 'fralenuvole' ),
 					$key_label,
 					$widget_group
 				);
@@ -133,7 +133,7 @@ function frl_post_action_dashboard_widgets() {
 			break;
 
 		default:
-			$message      = __( 'Invalid or missing widget action type specified.', FRL_PREFIX );
+			$message      = __( 'Invalid or missing widget action type specified.', 'fralenuvole' );
 			$message_type = 'error';
 			break;
 	}
@@ -191,7 +191,7 @@ function frl_handle_action_clear_cache_group( $action ) {
 			'success'       => false,
 			'message_parts' => array(
 				sprintf(
-					__( 'Invalid cache group name specified: %s', FRL_PREFIX ),
+					__( 'Invalid cache group name specified: %s', 'fralenuvole' ),
 					esc_html( $group_to_clear )
 				),
 			),
@@ -210,7 +210,7 @@ function frl_handle_action_clear_cache_group( $action ) {
 
 		// Primary group message
 		$message_parts[] = sprintf(
-			__( 'Cache group %1$s: %2$d runtime items, %3$d persistent %4$s cleared.', FRL_PREFIX ),
+			__( 'Cache group %1$s: %2$d runtime items, %3$d persistent %4$s cleared.', 'fralenuvole' ),
 			strtoupper( esc_html( $group_to_clear ) ),
 			$runtime_count,
 			$persistent_count,
@@ -220,7 +220,7 @@ function frl_handle_action_clear_cache_group( $action ) {
 		// Add WordPress core cache info if cleared
 		if ( $wp_core_count > 0 ) {
 			$message_parts[] = sprintf(
-				__( '%d related WordPress core cache(s) cleared (e.g., alloptions).', FRL_PREFIX ),
+				__( '%d related WordPress core cache(s) cleared (e.g., alloptions).', 'fralenuvole' ),
 				$wp_core_count
 			);
 		}
@@ -240,7 +240,7 @@ function frl_handle_action_clear_cache_group( $action ) {
 			}
 
 			$message_parts[] = sprintf(
-				__( 'Dependencies cleared (%1$s): %2$d runtime items, %3$d persistent %4$s, %5$d WP core items.', FRL_PREFIX ),
+				__( 'Dependencies cleared (%1$s): %2$d runtime items, %3$d persistent %4$s, %5$d WP core items.', 'fralenuvole' ),
 				implode( ', ', $dep_group_names ),
 				$dep_runtime_total,
 				$dep_persistent_total,
@@ -256,7 +256,7 @@ function frl_handle_action_clear_cache_group( $action ) {
 		);
 	} elseif ( false === $stats ) {
 		$message_parts[] = sprintf(
-			__( 'Failed to clear cache group "%s" (cache manager unavailable).', FRL_PREFIX ),
+			__( 'Failed to clear cache group "%s" (cache manager unavailable).', 'fralenuvole' ),
 			esc_html( $group_to_clear )
 		);
 		return array(
@@ -266,7 +266,7 @@ function frl_handle_action_clear_cache_group( $action ) {
 		);
 	} else {
 		$message_parts[] = sprintf(
-			__( 'Cache group "%s" cleared (statistics unavailable).', FRL_PREFIX ),
+			__( 'Cache group "%s" cleared (statistics unavailable).', 'fralenuvole' ),
 			esc_html( $group_to_clear )
 		);
 		// Consider this success even without stats, as the clear likely happened.
@@ -289,15 +289,15 @@ function frl_handle_action_reset_environment() {
 	$notice_type   = 'success'; // Assume success
 
 	if ( is_array( $results ) ) {
-		$message_parts[] = '<strong>' . __( 'Environment Reset', FRL_PREFIX ) . '</strong>';
+		$message_parts[] = '<strong>' . __( 'Environment Reset', 'fralenuvole' ) . '</strong>';
 		if ( isset( $results['environment_prefix'] ) && isset( $results['environment_type'] ) ) {
 			$message_parts[] = sprintf(
-				__( '<strong>Config</strong>: %1$s %2$s', FRL_PREFIX ),
+				__( '<strong>Config</strong>: %1$s %2$s', 'fralenuvole' ),
 				strtoupper( esc_html( $results['environment_prefix'] ) ),
 				strtoupper( esc_html( $results['environment_type'] ) )
 			);
 		} else {
-			$message_parts[] = __( 'Environment details unavailable.', FRL_PREFIX );
+			$message_parts[] = __( 'Environment details unavailable.', 'fralenuvole' );
 			$notice_type     = 'warning';
 		}
 
@@ -321,58 +321,58 @@ function frl_handle_action_reset_environment() {
 		};
 
 		// WP Options
-		$format_list( __( 'WP Options Updated', FRL_PREFIX ), $results['wp_options']['updated'] ?? array() );
+		$format_list( __( 'WP Options Updated', 'fralenuvole' ), $results['wp_options']['updated'] ?? array() );
 		if ( ! empty( $results['wp_options']['skipped'] ) ) {
 			$skipped_count   = count( $results['wp_options']['skipped'] );
 			$message_parts[] = sprintf(
 				'%d %s (%s: %s)',
 				$skipped_count,
-				__( 'WP Options Skipped', FRL_PREFIX ),
-				__( 'already correct', FRL_PREFIX ),
+				__( 'WP Options Skipped', 'fralenuvole' ),
+				__( 'already correct', 'fralenuvole' ),
 				implode( ', ', array_map( 'esc_html', $results['wp_options']['skipped'] ) )
 			);
 		}
 
 		// Plugin Options
-		$format_list( __( 'Plugin Options Updated', FRL_PREFIX ), $results['plugin_options']['updated'] ?? array(), true );
-		$format_list( __( 'Plugin Options Loaded from File', FRL_PREFIX ), $results['plugin_options']['file_loaded'] ?? array(), true );
-		$format_list( __( 'Plugin Options File Missing', FRL_PREFIX ), $results['plugin_options']['file_missing'] ?? array(), true );
+		$format_list( __( 'Plugin Options Updated', 'fralenuvole' ), $results['plugin_options']['updated'] ?? array(), true );
+		$format_list( __( 'Plugin Options Loaded from File', 'fralenuvole' ), $results['plugin_options']['file_loaded'] ?? array(), true );
+		$format_list( __( 'Plugin Options File Missing', 'fralenuvole' ), $results['plugin_options']['file_missing'] ?? array(), true );
 
 		// Plugins
-		$format_list( __( 'Plugins Activated', FRL_PREFIX ), $results['plugins']['activated'] ?? array() );
-		$format_list( __( 'Plugins Deactivated', FRL_PREFIX ), $results['plugins']['deactivated'] ?? array() );
-		$format_list( __( 'Plugins Ignored', FRL_PREFIX ), $results['plugins']['ignored'] ?? array() );
+		$format_list( __( 'Plugins Activated', 'fralenuvole' ), $results['plugins']['activated'] ?? array() );
+		$format_list( __( 'Plugins Deactivated', 'fralenuvole' ), $results['plugins']['deactivated'] ?? array() );
+		$format_list( __( 'Plugins Ignored', 'fralenuvole' ), $results['plugins']['ignored'] ?? array() );
 		if ( ! empty( $results['plugins']['update_error'] ) ) {
 			$update_errors   = (array) $results['plugins']['update_error'];
 			$message_parts[] = sprintf(
 				'<strong style="color: red;">%s</strong>: %s',
-				__( 'Plugin Update Issue', FRL_PREFIX ),
+				__( 'Plugin Update Issue', 'fralenuvole' ),
 				implode( ', ', array_map( 'esc_html', $update_errors ) )
 			);
 			$notice_type     = 'warning'; // Downgrade to warning if there was a plugin update issue
 		}
 
 		// Modules
-		$format_list( __( 'Modules Activated', FRL_PREFIX ), $results['modules']['activated'] ?? array() );
-		$format_list( __( 'Modules Deactivated', FRL_PREFIX ), $results['modules']['deactivated'] ?? array() );
+		$format_list( __( 'Modules Activated', 'fralenuvole' ), $results['modules']['activated'] ?? array() );
+		$format_list( __( 'Modules Deactivated', 'fralenuvole' ), $results['modules']['deactivated'] ?? array() );
 
 		// Reset Customizations (if forced)
 		if ( frl_is_array_not_empty( $results, 'reset_customizations' ) ) {
 			if ( ! empty( $results['reset_customizations']['ignored_plugins_cleared'] ) ) {
-				$message_parts[] = __( 'Ignored plugins cleared.', FRL_PREFIX );
+				$message_parts[] = __( 'Ignored plugins cleared.', 'fralenuvole' );
 			}
 			if ( ! empty( $results['reset_customizations']['ignored_options_cleared'] ) ) {
-				$message_parts[] = __( 'Ignored options cleared.', FRL_PREFIX );
+				$message_parts[] = __( 'Ignored options cleared.', 'fralenuvole' );
 			}
 		}
 
 		// Cache - Note: This now uses purge_light, so message might need adjustment
-		$message_parts[] = __( 'Light Caches Cleared.', FRL_PREFIX );
+		$message_parts[] = __( 'Light Caches Cleared.', 'fralenuvole' );
 	} else {
 		/** @var array|null $results */
 		$message_parts[] = is_array( $results ) && array_key_exists( 'message', $results ) // @phpstan-ignore-line argument.type
 			? (string) $results['message']
-			: __( 'Environment reset executed, but no detailed results were returned.', FRL_PREFIX );
+			: __( 'Environment reset executed, but no detailed results were returned.', 'fralenuvole' );
 		$notice_type     = 'warning';
 	}
 
@@ -391,26 +391,26 @@ function frl_handle_action_reset_environment() {
 function frl_handle_action_reset_environment_ignored() {
 	$results         = frl_environment_reset_ignored();
 	$message_parts   = array();
-	$message_parts[] = '<strong>' . __( 'Environment Ignored List', FRL_PREFIX ) . '</strong>';
+	$message_parts[] = '<strong>' . __( 'Environment Ignored List', 'fralenuvole' ) . '</strong>';
 	$notice_type     = 'success';
 
 	/** @var array $results */
 	if ( ! empty( $results ) ) {
 		$cleared_any = false;
 		if ( ! empty( $results['ignored_plugins_cleared'] ) ) {
-			$message_parts[] = __( 'Manually ignored Plugins cleared.', FRL_PREFIX );
+			$message_parts[] = __( 'Manually ignored Plugins cleared.', 'fralenuvole' );
 			$cleared_any     = true;
 		}
 		if ( ! empty( $results['ignored_options_cleared'] ) ) {
-			$message_parts[] = __( 'Manually ignored Options cleared.', FRL_PREFIX );
+			$message_parts[] = __( 'Manually ignored Options cleared.', 'fralenuvole' );
 			$cleared_any     = true;
 		}
 		if ( ! $cleared_any ) {
-			$message_parts[] = __( 'No manually ignored items found to clear.', FRL_PREFIX );
+			$message_parts[] = __( 'No manually ignored items found to clear.', 'fralenuvole' );
 			$notice_type     = 'info';
 		}
 	} else {
-		$message_parts[] = __( 'Failed to clear manually ignored items.', FRL_PREFIX );
+		$message_parts[] = __( 'Failed to clear manually ignored items.', 'fralenuvole' );
 		$notice_type     = 'error';
 	}
 
@@ -431,7 +431,7 @@ function frl_handle_action_reset_debug_config() {
 	if ( ! frl_verify_plugin_action_nonce( 'reset_debug_config' ) ) {
 		return array(
 			'success'       => false,
-			'message_parts' => array( __( 'Security check failed. Please try again.', FRL_PREFIX ) ),
+			'message_parts' => array( __( 'Security check failed. Please try again.', 'fralenuvole' ) ),
 			'notice_type'   => 'error',
 		);
 	}
@@ -458,7 +458,7 @@ function frl_handle_action_reset_plugin() {
 	if ( ! frl_has_access() ) {
 		return array(
 			'success'       => false,
-			'message_parts' => array( __( 'You are not authorized to reset the plugin.', FRL_PREFIX ) ),
+			'message_parts' => array( __( 'You are not authorized to reset the plugin.', 'fralenuvole' ) ),
 			'notice_type'   => 'error',
 		);
 	}
@@ -466,7 +466,7 @@ function frl_handle_action_reset_plugin() {
 	if ( ! frl_verify_plugin_action_nonce( 'reset_plugin' ) ) {
 		return array(
 			'success'       => false,
-			'message_parts' => array( __( 'Security check failed. Please try again.', FRL_PREFIX ) ),
+			'message_parts' => array( __( 'Security check failed. Please try again.', 'fralenuvole' ) ),
 			'notice_type'   => 'error',
 		);
 	}
@@ -537,7 +537,7 @@ function frl_handle_action_reset_plugin() {
 
 	/** @var array $results */
 	$message_parts[] = sprintf(
-		__( 'Plugin reset successfully. Deleted: %1$d options, restored: %2$d options. All caches cleared: %3$d runtime, %4$d object cache, %5$d transients', FRL_PREFIX ),
+		__( 'Plugin reset successfully. Deleted: %1$d options, restored: %2$d options. All caches cleared: %3$d runtime, %4$d object cache, %5$d transients', 'fralenuvole' ),
 		$results['options_deleted'] ?? 0,
 		$results['options_restored'] ?? 0,
 		$results['cache_cleared']['runtime'] ?? 0,
@@ -562,7 +562,7 @@ function frl_handle_action_sync_mu_plugins() {
 	if ( ! frl_verify_plugin_action_nonce( 'sync_mu_plugins' ) ) {
 		return array(
 			'success'       => false,
-			'message_parts' => array( __( 'Security check failed. Please try again.', FRL_PREFIX ) ),
+			'message_parts' => array( __( 'Security check failed. Please try again.', 'fralenuvole' ) ),
 			'notice_type'   => 'error',
 		);
 	}
@@ -577,7 +577,7 @@ function frl_handle_action_sync_mu_plugins() {
 	if ( is_wp_error( $sync_result ) ) {
 		return array(
 			'success'       => false,
-			'message_parts' => array( __( 'MU plugins sync failed: ', FRL_PREFIX ) . $sync_result->get_error_message() ),
+			'message_parts' => array( __( 'MU plugins sync failed: ', 'fralenuvole' ) . $sync_result->get_error_message() ),
 			'notice_type'   => 'error',
 		);
 	}
@@ -600,7 +600,7 @@ function frl_handle_action_delete_mu_plugins() {
 	if ( ! frl_verify_plugin_action_nonce( 'delete_mu_plugins' ) ) {
 		return array(
 			'success'       => false,
-			'message_parts' => array( __( 'Security check failed. Please try again.', FRL_PREFIX ) ),
+			'message_parts' => array( __( 'Security check failed. Please try again.', 'fralenuvole' ) ),
 			'notice_type'   => 'error',
 		);
 	}
@@ -615,7 +615,7 @@ function frl_handle_action_delete_mu_plugins() {
 	if ( is_wp_error( $delete_result ) ) {
 		return array(
 			'success'       => false,
-			'message_parts' => array( __( 'MU plugins deletion failed: ', FRL_PREFIX ) . $delete_result->get_error_message() ),
+			'message_parts' => array( __( 'MU plugins deletion failed: ', 'fralenuvole' ) . $delete_result->get_error_message() ),
 			'notice_type'   => 'error',
 		);
 	}
@@ -638,7 +638,7 @@ function frl_handle_action_delete_orphan_options() {
 	if ( ! frl_verify_plugin_action_nonce( 'delete_orphan_options' ) ) {
 		return array(
 			'success'       => false,
-			'message_parts' => array( __( 'Security check failed. Please try again.', FRL_PREFIX ) ),
+			'message_parts' => array( __( 'Security check failed. Please try again.', 'fralenuvole' ) ),
 			'notice_type'   => 'error',
 		);
 	}
@@ -657,7 +657,7 @@ function frl_handle_action_delete_orphan_options() {
 	$db_options_raw = $wpdb->get_col( $db_options_query );
 
 	if ( empty( $db_options_raw ) ) {
-		$message_parts[] = __( 'No plugin options found in database.', FRL_PREFIX );
+		$message_parts[] = __( 'No plugin options found in database.', 'fralenuvole' );
 		return array(
 			'success'       => true,
 			'message_parts' => $message_parts,
@@ -680,7 +680,7 @@ function frl_handle_action_delete_orphan_options() {
 
 	if ( ! frl_is_array_not_empty( $defined_options ) ) {
 		frl_log( 'WARNING: No defined plugin options found during orphan cleanup. Aborting to prevent accidental deletion.' );
-		$message_parts[] = __( 'No defined options found - aborting for safety.', FRL_PREFIX );
+		$message_parts[] = __( 'No defined options found - aborting for safety.', 'fralenuvole' );
 		return array(
 			'success'       => false,
 			'message_parts' => $message_parts,
@@ -698,7 +698,7 @@ function frl_handle_action_delete_orphan_options() {
 
 	if ( empty( $defined_option_keys ) ) {
 		frl_log( 'WARNING: No valid option IDs extracted from defined options during orphan cleanup. Aborting.' );
-		$message_parts[] = __( 'No valid option IDs found - aborting for safety.', FRL_PREFIX );
+		$message_parts[] = __( 'No valid option IDs found - aborting for safety.', 'fralenuvole' );
 		return array(
 			'success'       => false,
 			'message_parts' => $message_parts,
@@ -738,7 +738,7 @@ function frl_handle_action_delete_orphan_options() {
 			)
 		);
 		$message_parts[] = sprintf(
-			__( 'Safety check failed: Would delete %1$d%% of options (%2$d/%3$d) - aborting.', FRL_PREFIX ),
+			__( 'Safety check failed: Would delete %1$d%% of options (%2$d/%3$d) - aborting.', 'fralenuvole' ),
 			round( $orphan_percentage, 1 ),
 			$orphan_count,
 			$total_count
@@ -753,7 +753,7 @@ function frl_handle_action_delete_orphan_options() {
 	// STEP 5: Delete orphaned options if any found
 	if ( empty( $orphaned_keys ) ) {
 		$message_parts[] = sprintf(
-			__( 'No orphaned options found - all %d options are properly defined.', FRL_PREFIX ),
+			__( 'No orphaned options found - all %d options are properly defined.', 'fralenuvole' ),
 			$options_scanned
 		);
 		return array(
@@ -795,7 +795,7 @@ function frl_handle_action_delete_orphan_options() {
 	}
 
 	$message_parts[] = sprintf(
-		__( 'Orphan cleanup completed: %1$d options deleted, %2$d preserved.', FRL_PREFIX ),
+		__( 'Orphan cleanup completed: %1$d options deleted, %2$d preserved.', 'fralenuvole' ),
 		$deleted_count,
 		$options_preserved
 	);

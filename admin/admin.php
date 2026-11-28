@@ -109,7 +109,7 @@ function frl_admin_init() {
  * @return array Modified columns array.
  */
 function frl_add_column_featured( $columns ) {
-	$columns = array_slice( $columns, 0, 1, true ) + array( FRL_PREFIX . '-featured' => __( 'Featured', FRL_PREFIX ) ) + array_slice( $columns, 1, count( $columns ) - 1, true );
+	$columns = array_slice( $columns, 0, 1, true ) + array( FRL_PREFIX . '-featured' => __( 'Featured', 'fralenuvole' ) ) + array_slice( $columns, 1, count( $columns ) - 1, true );
 	return $columns;
 }
 
@@ -360,8 +360,8 @@ function frl_generate_style_remove_admin_menu( $target, $is_class = false ) {
 function frl_add_translation_menu() {
 	if ( frl_multilingual_function_exists( 'pll_get_post' ) ) {
 		$parent_slug = 'mlang';
-		$page_title  = __( 'Menu Translation', FRL_PREFIX );
-		$menu_title  = __( 'Menu Translation', FRL_PREFIX );
+		$page_title  = __( 'Menu Translation', 'fralenuvole' );
+		$menu_title  = __( 'Menu Translation', 'fralenuvole' );
 		$capability  = 'edit_pages';
 		$menu_slug   = 'edit.php?post_type=wp_navigation';
 
@@ -409,7 +409,7 @@ function frl_custom_dashboard_widgets() {
 	// Define widget configurations including render_file and render_callback
 	$widgets = array(
 		'user_visits'   => array(
-			'title'              => __( 'User Visits', FRL_PREFIX ),
+			'title'              => __( 'User Visits', 'fralenuvole' ),
 			'cap'                => 'superadmin',
 			'render_file'        => FRL_DIR_PATH . 'admin/widgets/widget-user-visits.php',
 			'render_callback'    => 'frl_render_user_visits_widget',
@@ -440,21 +440,21 @@ function frl_custom_dashboard_widgets() {
 			'refresh_button'  => true,
 		),
 		'custom_html_1' => array(
-			'title'              => frl_get_option( 'dash_widget_custom_html_label_1' ) ?: __( 'Custom Widget 1', FRL_PREFIX ),
+			'title'              => frl_get_option( 'dash_widget_custom_html_label_1' ) ?: __( 'Custom Widget 1', 'fralenuvole' ),
 			'cap'                => frl_get_option( 'dash_widget_custom_html_cap_1' ) ?: FRL_PLUGIN_ACCESS,
 			'render_file'        => FRL_DIR_PATH . 'admin/widgets/widget-custom-html.php',
 			'render_callback'    => 'frl_render_custom_html_widget_1',
 			'enabled_option_key' => 'dash_widget_custom_html_enabled',
 		),
 		'custom_html_2' => array(
-			'title'              => frl_get_option( 'dash_widget_custom_html_label_2' ) ?: __( 'Custom Widget 2', FRL_PREFIX ),
+			'title'              => frl_get_option( 'dash_widget_custom_html_label_2' ) ?: __( 'Custom Widget 2', 'fralenuvole' ),
 			'cap'                => frl_get_option( 'dash_widget_custom_html_cap_2' ) ?: FRL_PLUGIN_ACCESS,
 			'render_file'        => FRL_DIR_PATH . 'admin/widgets/widget-custom-html.php',
 			'render_callback'    => 'frl_render_custom_html_widget_2',
 			'enabled_option_key' => 'dash_widget_custom_html_enabled',
 		),
 		'custom_html_3' => array(
-			'title'              => frl_get_option( 'dash_widget_custom_html_label_3' ) ?: __( 'Custom Widget 3', FRL_PREFIX ),
+			'title'              => frl_get_option( 'dash_widget_custom_html_label_3' ) ?: __( 'Custom Widget 3', 'fralenuvole' ),
 			'cap'                => frl_get_option( 'dash_widget_custom_html_cap_3' ) ?: FRL_PLUGIN_ACCESS,
 			'render_file'        => FRL_DIR_PATH . 'admin/widgets/widget-custom-html.php',
 			'render_callback'    => 'frl_render_custom_html_widget_3',
@@ -555,7 +555,7 @@ function frl_plugin_settings_link( array $links ) {
 
 	if ( $settings_link === null ) {
 		$settings_link = '<a href="' . esc_url( FRL_PLUGIN_ADMIN_URL ) . '">'
-			. esc_html__( 'Settings', FRL_PREFIX )
+			. esc_html__( 'Settings', 'fralenuvole' )
 			. '</a>';
 	}
 	$links[] = $settings_link;

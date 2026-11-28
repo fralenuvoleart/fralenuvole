@@ -273,7 +273,7 @@ function frl_docs_content_render() {
 	$documents = frl_docs_get_documents();
 
 	if ( empty( $documents ) ) {
-		echo '<p>' . esc_html__( 'No documentation files found.', FRL_PREFIX ) . '</p>';
+		echo '<p>' . esc_html__( 'No documentation files found.', 'fralenuvole' ) . '</p>';
 		return;
 	}
 
@@ -294,7 +294,7 @@ function frl_docs_content_render() {
 		</div>
 		<div class="frl-docs-content" id="frl-docs-content">
 			<p class="frl-docs-placeholder">
-				<?php esc_html_e( 'Select a document from the list to view it.', FRL_PREFIX ); ?>
+				<?php esc_html_e( 'Select a document from the list to view it.', 'fralenuvole' ); ?>
 			</p>
 		</div>
 	</div>
@@ -318,13 +318,13 @@ function frl_post_ajax_docs_content() {
 	$slug = isset( $_REQUEST['doc'] ) ? sanitize_key( $_REQUEST['doc'] ) : '';
 
 	if ( empty( $slug ) ) {
-		wp_send_json_error( array( 'message' => __( 'No document specified.', FRL_PREFIX ) ) );
+		wp_send_json_error( array( 'message' => __( 'No document specified.', 'fralenuvole' ) ) );
 	}
 
 	$html = frl_docs_render_document( $slug );
 
 	if ( $html === false ) {
-		wp_send_json_error( array( 'message' => __( 'Document not found.', FRL_PREFIX ) ) );
+		wp_send_json_error( array( 'message' => __( 'Document not found.', 'fralenuvole' ) ) );
 	}
 
 	// Resolve the title for the response.

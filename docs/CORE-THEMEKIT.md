@@ -38,7 +38,7 @@ Forces `font-display: swap` for all fonts uploaded via the WordPress Font Librar
 ### Pattern & Style Removal
 
 - **Core patterns:** Removes all WordPress core block patterns when `themekit_remove_wp_patterns` is enabled
-- **Provider patterns:** Removes block patterns matching configured provider slugs (cached via `frl_cache_remember` in `themekit` group, keyed by MD5 of option value)
+- **Provider patterns:** Removes block patterns matching configured provider slugs (cached via `frl_cache_remember` in `theme` group, keyed by MD5 of option value)
 - **Provider styles:** Dequeues styles matching configured provider slugs at `wp_enqueue_scripts:99999`
 
 ## Configuration

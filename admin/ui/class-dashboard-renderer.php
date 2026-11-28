@@ -139,7 +139,7 @@ class Frl_Dashboard_Renderer {
 		}
 
 		$type         = 'refresh_cache';
-		$label        = __( 'Refresh', FRL_PREFIX );
+		$label        = __( 'Refresh', 'fralenuvole' );
 		$action       = 'frl_post_action_dashboard_widgets'; // The admin-post action hook
 		$nonce_action = "dashboard_widget_{$type}_{$group}_{$key}"; // Unique nonce action
 

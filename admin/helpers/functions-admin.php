@@ -67,20 +67,20 @@ function frl_display_all_admin_notices() {
 		$message[] = __(
 			'The plugin is currently disabled. Modules and frontend features are inactive
         (except category rewrites, translations, shortcodes and core features).',
-			FRL_PREFIX
+			'fralenuvole'
 		);
 	}
 
 	// Check Environment Manager status via helper function.
 	if ( frl_get_option( 'disable_environment' ) ) {
 		// Display Env warning
-		$message[] = __( 'Environment Manager is currently disabled.', FRL_PREFIX );
+		$message[] = __( 'Environment Manager is currently disabled.', 'fralenuvole' );
 	}
 
 	// Check Cache Manager status using the dedicated helper function
 	if ( frl_get_option( 'disable_cache' ) ) {
 		// Display a generic cache inactive warning
-		$message[] = __( 'Cache Manager is currently disabled.', FRL_PREFIX );
+		$message[] = __( 'Cache Manager is currently disabled.', 'fralenuvole' );
 	}
 
 	if ( ! empty( $message ) ) {
@@ -98,7 +98,7 @@ function frl_display_all_admin_notices() {
 function frl_display_persistent_warning( $message, $settings_link_text = '' ) {
 	// Default settings link text if not provided
 	if ( empty( $settings_link_text ) ) {
-		$settings_link_text = esc_html__( 'Go to settings', FRL_PREFIX );
+		$settings_link_text = esc_html__( 'Go to settings', 'fralenuvole' );
 	}
 
 	printf(

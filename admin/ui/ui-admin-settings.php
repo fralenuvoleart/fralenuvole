@@ -51,7 +51,7 @@ frl_tab_register_tab(
 frl_tab_register_tab(
 	'docs',
 	array(
-		'title'       => __( 'Documentation', FRL_PREFIX ),
+		'title'       => __( 'Documentation', 'fralenuvole' ),
 		'description' => '',
 		'position'    => 'POSITION_LAST',
 	)

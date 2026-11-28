@@ -25,7 +25,7 @@ function frl_clear_dashboard() {
 	// Check if stats is an array
 	if ( is_array( $stats ) ) {
 		// Determine the type of persistent storage used
-		$persistent_label = wp_using_ext_object_cache() ? __( 'object cache items', FRL_PREFIX ) : __( 'transients', FRL_PREFIX );
+		$persistent_label = wp_using_ext_object_cache() ? __( 'object cache items', 'fralenuvole' ) : __( 'transients', 'fralenuvole' );
 
 		// Get counts, providing defaults if missing
 		$runtime_count    = $stats['runtime'] ?? 0;
@@ -33,7 +33,7 @@ function frl_clear_dashboard() {
 
 		// Format the success message
 		$message = sprintf(
-			__( 'Admin UI Cache cleared: %1$d runtime items, %2$d persistent %3$s. <br>all_transients cleared from staticdata cache.', FRL_PREFIX ),
+			__( 'Admin UI Cache cleared: %1$d runtime items, %2$d persistent %3$s. <br>all_transients cleared from staticdata cache.', 'fralenuvole' ),
 			$runtime_count,
 			$persistent_count,
 			$persistent_label
@@ -41,7 +41,7 @@ function frl_clear_dashboard() {
 		frl_add_admin_notice( $message, 'success' );
 	} else {
 		// Format the fallback message
-		$message = __( 'Admin UI Cache cleared, but statistics are unavailable.', FRL_PREFIX );
+		$message = __( 'Admin UI Cache cleared, but statistics are unavailable.', 'fralenuvole' );
 		frl_add_admin_notice( $message, 'warning' );
 	}
 }
@@ -98,7 +98,7 @@ function frl_render_action_button(
 	$onclick_attr = '';
 	if ( str_contains( $class_name, 'button-primary' ) ) {
 		$confirmation_message = sprintf(
-			__( 'Are you sure you want to %s? This action cannot be undone.', FRL_PREFIX ),
+			__( 'Are you sure you want to %s? This action cannot be undone.', 'fralenuvole' ),
 			strtolower( $label )
 		);
 		$onclick_attr         = ' onclick="return confirm(\'' . esc_js( $confirmation_message ) . '\')"';
@@ -240,7 +240,7 @@ function frl_render_rewrite_multilingual_cpts( $disabled_attr = '' ) {
 	$configurable_cpts = array_filter( $configurable_cpts, 'post_type_exists' );
 
 	if ( empty( $configurable_cpts ) ) {
-		return sprintf( '<p><em>%s</em></p>', __( 'No CPTs available for multilingual slugs.', FRL_PREFIX ) );
+		return sprintf( '<p><em>%s</em></p>', __( 'No CPTs available for multilingual slugs.', 'fralenuvole' ) );
 	}
 
 	$output = '';
@@ -466,7 +466,7 @@ function frl_apply_debug_settings( $updated_options = null, $show_no_changes_not
 				$notice_parts[] = sprintf(
 					'<strong>%s</strong>: %s',
 					'wp-config.php',
-					__( 'No changes were needed, settings are already applied', FRL_PREFIX )
+					__( 'No changes were needed, settings are already applied', 'fralenuvole' )
 				);
 				$overall_status = 'info';
 			}
@@ -474,7 +474,7 @@ function frl_apply_debug_settings( $updated_options = null, $show_no_changes_not
 			$notice_parts[] = sprintf(
 				'<strong>%s</strong>: %s',
 				'wp-config.php',
-				__( 'Debug settings applied successfully', FRL_PREFIX )
+				__( 'Debug settings applied successfully', 'fralenuvole' )
 			);
 			$changes_made   = true;
 		}
@@ -485,7 +485,7 @@ function frl_apply_debug_settings( $updated_options = null, $show_no_changes_not
 		// Add the consolidated notice if there are parts to show
 		if ( ! empty( $notice_parts ) ) {
 			// Add title
-			array_unshift( $notice_parts, '<strong>' . __( 'Debug Settings', FRL_PREFIX ) . '</strong>' );
+			array_unshift( $notice_parts, '<strong>' . __( 'Debug Settings', 'fralenuvole' ) . '</strong>' );
 
 			// If no errors occurred and no changes were made, status is info
 			if ( $overall_status === 'success' && ! $changes_made ) {

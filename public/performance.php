@@ -465,7 +465,7 @@ function frl_dedupe_css(): void {
 		return;
 	}
 
-	if ( ! frl_is_valid_frontend_page_request() || is_feed() || isset( $_GET['pbs_nodedupe'] ) ) {
+	if ( ! frl_is_valid_frontend_page_request() || is_feed() || isset( $_GET['frl_nodedupe'] ) || isset( $_GET['pbs_nodedupe'] ) ) {
 		return;
 	}
 

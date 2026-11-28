@@ -206,7 +206,7 @@ class Frl_Environment_Display {
 
 		if ( ! frl_is_array_not_empty( $env_config ) ) {
 			// Use UI renderer for consistency
-			$no_config_message = frl_ui_render_table_row( esc_html__( 'No environment configuration data available.', FRL_PREFIX ), '' );
+			$no_config_message = frl_ui_render_table_row( esc_html__( 'No environment configuration data available.', 'fralenuvole' ), '' );
 			return $no_config_message; // Return only the message
 		}
 

@@ -41,9 +41,13 @@ const FRL_PLUGIN_SUPERADMIN_ID = 1;
 const FRL_PLUGIN_ACCESS        = 'delete_plugins';
 
 
-// Default team-member fallback for blog author and editor
-const FRL_DEFAULT_AUTHOR_CPT_ID = 18765;
-const FRL_DEFAULT_EDITOR_CPT_ID = 18765;
+// Default team-member fallback for blog author and editor (override in wp-config.php per site).
+if ( ! defined( 'FRL_DEFAULT_AUTHOR_CPT_ID' ) ) {
+	define( 'FRL_DEFAULT_AUTHOR_CPT_ID', 18765 );
+}
+if ( ! defined( 'FRL_DEFAULT_EDITOR_CPT_ID' ) ) {
+	define( 'FRL_DEFAULT_EDITOR_CPT_ID', 18765 );
+}
 
 // Hooks context map
 const FRL_ADMINBAR_CPT_LIST = array(
@@ -75,13 +79,18 @@ const FRL_LANGSWITCHER_ARGS = array(
 	'hide_if_no_translation' => 0,       // Both: default 0
 );
 
-// Email notifications
-const FRL_EMAIL_NOTIFICATIONS = array(
-	'rate_key'      => 'email_rate_limit',
-	'rate_limit'    => 5,
-	'rate_interval' => MINUTE_IN_SECONDS,
-	'to'            => 'francesco.csto@gmail.com',
-);
+// Email notifications (override FRL_EMAIL_NOTIFICATIONS in wp-config.php per site).
+if ( ! defined( 'FRL_EMAIL_NOTIFICATIONS' ) ) {
+	define(
+		'FRL_EMAIL_NOTIFICATIONS',
+		array(
+			'rate_key'      => 'email_rate_limit',
+			'rate_limit'    => 5,
+			'rate_interval' => MINUTE_IN_SECONDS,
+			'to'            => 'francesco.csto@gmail.com',
+		)
+	);
+}
 
 // Async webhook dispatch: bounded retry-with-backoff on failure
 const FRL_WEBHOOK_RETRY = array(
@@ -119,8 +128,10 @@ const FRL_REST_ENDPOINTS = array(
 // Used only when image_preload_featured_responsive is on. Size fixed by breakpoint/DPR math; override via frl_hero_mobile_image_size filter.
 const FRL_PRELOAD_IMAGE_MOBILE_SIZE = '1536x1536';
 
-// Used only when image_preload_featured_responsive is on. Post types getting the mobile-hero override; override via frl_hero_mobile_post_types filter.
-const FRL_PRELOAD_IMAGE_MOBILE_POST_TYPES = array( 'home', 'service' );
+// Used only when image_preload_featured_responsive is on. Override via FRL_PRELOAD_IMAGE_MOBILE_POST_TYPES or frl_hero_mobile_post_types filter.
+if ( ! defined( 'FRL_PRELOAD_IMAGE_MOBILE_POST_TYPES' ) ) {
+	define( 'FRL_PRELOAD_IMAGE_MOBILE_POST_TYPES', array( 'home', 'service' ) );
+}
 
 // Next-gen format variants tried (in order) for preloaded featured images, before falling back to the original file.
 const FRL_PRELOAD_IMAGE_EXT_CANDIDATES = array( '.avif', '.webp' );

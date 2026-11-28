@@ -110,7 +110,7 @@ Layer 4: Instance constant        ← The specific constant from FRL_ENV_MAP
 1. Guard: `frl_has_access()` (admins or migrate mode)
 2. Skip if: `?frl_action=...` request, redirect from `reset_environment`, already running
 3. Get domain config (cached 1 hour)
-4. Check throttle: 60s for admins, 300s for others (bypassed on state change, force, or migrate mode)
+4. Check throttle: 60s for admins (bypassed on state change, force, or migrate mode)
 5. Check state change via `Frl_Environment_State::check_environment_state()`
 6. If state changed OR force:
    - `apply_wordpress_options()` — siteurl, home, blog_public, etc.
@@ -174,7 +174,7 @@ Files in `config/environment/env-snippets/` named `{prefix}_{option_name}.php`. 
 | User Type | Throttle | Bypass Conditions |
 |-----------|----------|-------------------|
 | Admin (`frl_has_access()`) | 60 seconds | `$force=true`, `FRL_MODE=migrate`, state changed |
-| Non-admin | 300 seconds | Same as above |
+| Non-admin | Skipped | Exits before capability check (`FRL_MODE=migrate` overrides) |
 
 State change detection always runs before the throttle check — domain migrations are never delayed.
 

@@ -17,7 +17,7 @@ function frl_render_custom_html_widget( $widget_number ) {
 	$content     = frl_get_option( $content_key );
 
 	if ( empty( trim( $content ) ) ) {
-		return '<p>' . esc_html__( 'No content configured.', FRL_PREFIX ) . '</p>';
+		return '<p>' . esc_html__( 'No content configured.', 'fralenuvole' ) . '</p>';
 	}
 
 	// Allow shortcodes to be processed
