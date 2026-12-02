@@ -70,6 +70,14 @@ function frl_shortcodes_init() {
 		1
 	);
 
+	// Run after wp_trim_excerpt (priority 10) so schema {{post_excerpt}} and get_the_excerpt() expand frl_* shortcodes.
+	add_filter(
+		'get_the_excerpt',
+		'frl_shortcode_apply_seo_excerpt',
+		11,
+		1
+	);
+
 	add_filter(
 		'the_seo_framework_title_from_custom_field',
 		'apply_shortcodes',

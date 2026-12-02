@@ -72,6 +72,7 @@ $year = current_time( 'Y' );
 
 // 1. All TSF title, description, auto-excerpt, and social render hooks are registered.
 $expected_hooks = array(
+	'get_the_excerpt',
 	'the_seo_framework_title_from_custom_field',
 	'the_seo_framework_title_from_generation',
 	'the_seo_framework_custom_field_description',
@@ -94,6 +95,11 @@ frl_test_same(
 	"Updated for {$year}.",
 	apply_filters( 'the_seo_framework_custom_field_description', 'Updated for [frl_year].' ),
 	'custom TSF description expands [frl_year]'
+);
+frl_test_same(
+	"A complete {$year} guide.",
+	apply_filters( 'get_the_excerpt', 'A complete [frl_year] guide.' ),
+	'get_the_excerpt expands [frl_year] for schema and templates'
 );
 
 // 3. Auto-generated description excerpt expands frl_* shortcodes and strips non-frl shortcodes without executing them.
