@@ -71,6 +71,13 @@ function frl_shortcodes_init() {
 	);
 
 	add_filter(
+		'the_seo_framework_title_from_custom_field',
+		'apply_shortcodes',
+		10,
+		1
+	);
+
+	add_filter(
 		'the_seo_framework_title_from_generation',
 		'apply_shortcodes',
 		10,
@@ -81,7 +88,35 @@ function frl_shortcodes_init() {
 		'the_seo_framework_custom_field_description',
 		'frl_shortcode_apply_excerpt',
 		10,
-		2
+		1
+	);
+
+	// Preserve shortcodes during TSF excerpt extraction so frl_* shortcodes
+	// survive until frl_shortcode_apply_seo_excerpt() expands them and strips the rest.
+	add_filter(
+		'the_seo_framework_allow_excerpt_shortcode_tags',
+		'__return_true'
+	);
+
+	add_filter(
+		'the_seo_framework_description_excerpt',
+		'frl_shortcode_apply_seo_excerpt',
+		10,
+		1
+	);
+
+	add_filter(
+		'the_seo_framework_generated_description',
+		'frl_shortcode_apply_seo_excerpt',
+		10,
+		1
+	);
+
+	add_filter(
+		'the_seo_framework_meta_render_data',
+		'frl_shortcode_apply_tsf_render_data',
+		20,
+		1
 	);
 
 	// Register shortcodes.
@@ -1230,6 +1265,70 @@ function frl_shortcode_breadcrumbs( $atts ) {
  */
 function frl_shortcode_apply_excerpt( $description ) {
 	return apply_shortcodes( $description );
+}
+
+/**
+ * Expand only frl_* shortcodes in TSF auto-generated descriptions, then strip remaining shortcodes.
+ *
+ * @param string $text Raw excerpt or generated description.
+ * @return string Processed description text.
+ */
+function frl_shortcode_apply_seo_excerpt( $text ) {
+	if ( ! is_string( $text ) || '' === $text || ! str_contains( $text, '[' ) ) {
+		return $text;
+	}
+
+	global $shortcode_tags;
+
+	if ( is_array( $shortcode_tags ) && str_contains( $text, '[' . FRL_PREFIX ) ) {
+		$frl_tags = array();
+		foreach ( array_keys( $shortcode_tags ) as $tag ) {
+			if ( FRL_PREFIX === $tag || str_starts_with( $tag, FRL_PREFIX . '_' ) ) {
+				$frl_tags[] = $tag;
+			}
+		}
+
+		if ( ! empty( $frl_tags ) ) {
+			$pattern  = get_shortcode_regex( $frl_tags );
+			$expanded = preg_replace_callback( "/$pattern/", 'do_shortcode_tag', $text );
+			if ( is_string( $expanded ) ) {
+				$text = $expanded;
+				if ( str_contains( $text, '<' ) ) {
+					$text = wp_strip_all_tags( $text );
+				}
+			}
+		}
+	}
+
+	if ( str_contains( $text, '[' ) ) {
+		$text = strip_shortcodes( $text );
+	}
+
+	return $text;
+}
+
+/**
+ * Expand frl_* shortcodes in TSF custom social/meta tag render data (OG, Twitter, description).
+ *
+ * @param array $tags_render_data TSF meta tag render data array.
+ * @return array Filtered render data.
+ */
+function frl_shortcode_apply_tsf_render_data( $tags_render_data ) {
+	if ( ! is_array( $tags_render_data ) ) {
+		return $tags_render_data;
+	}
+
+	foreach ( array( 'description', 'og:title', 'og:description', 'twitter:title', 'twitter:description' ) as $tag_id ) {
+		if (
+			isset( $tags_render_data[ $tag_id ]['attributes']['content'] ) &&
+			is_string( $tags_render_data[ $tag_id ]['attributes']['content'] ) &&
+			str_contains( $tags_render_data[ $tag_id ]['attributes']['content'], '[' . FRL_PREFIX )
+		) {
+			$tags_render_data[ $tag_id ]['attributes']['content'] = apply_shortcodes( $tags_render_data[ $tag_id ]['attributes']['content'] );
+		}
+	}
+
+	return $tags_render_data;
 }
 
 /**
