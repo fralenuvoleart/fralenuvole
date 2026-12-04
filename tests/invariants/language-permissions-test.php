@@ -14,7 +14,7 @@ require __DIR__ . '/lib/wp-stub.php';
 $GLOBALS['frl_test_users']       = array();
 $GLOBALS['frl_test_posts']       = array();
 $GLOBALS['frl_test_post_langs']  = array();
-$GLOBALS['frl_test_post_types']  = array( 'page', 'post' );
+$GLOBALS['frl_test_post_types']  = array( 'page', 'post', 'attachment', 'wp_block' );
 $GLOBALS['frl_test_current_uid'] = 0;
 $GLOBALS['frl_test_admin_caps']  = array( 'manage_options' => true );
 $GLOBALS['frl_test_add_cap_log'] = array();
@@ -121,12 +121,17 @@ if ( ! function_exists( 'wp_create_nonce' ) ) {
 }
 
 // Configure active languages and post types in wp-stub.
-$GLOBALS['frl_test']['languages']   = array( 'en', 'ru' );
-$GLOBALS['frl_test']['language']    = 'en';
-$GLOBALS['frl_test']['post_types']  = array(
+$GLOBALS['frl_test']['languages']  = array( 'en', 'ru' );
+$GLOBALS['frl_test']['language']   = 'en';
+$GLOBALS['frl_test']['post_types'] = array(
 	'page' => (object) array( 'cap' => (object) array( 'edit_posts' => 'edit_pages' ) ),
 	'post' => (object) array( 'cap' => (object) array( 'edit_posts' => 'edit_posts' ) ),
 );
+
+// Site-specific post types allowed for per-language edit caps (multi-site override lives in config-base.php).
+if ( ! defined( 'FRL_LANG_CAP_POST_TYPES' ) ) {
+	define( 'FRL_LANG_CAP_POST_TYPES', array( 'page', 'post', 'service', 'lp', 'team-member', 'university' ) );
+}
 $GLOBALS['frl_test']['posts_by_id'] = array(
 	10 => (object) array(
 		'ID'           => 10,
@@ -200,6 +205,11 @@ frl_test_ok(
 	&& ! empty( $GLOBALS['frl_test_admin_caps']['edit_post_lang_en'] )
 	&& ! empty( $GLOBALS['frl_test_admin_caps']['edit_post_lang_ru'] ),
 	'sync_admin_caps registers edit_{post_type}_lang_{slug} on administrator'
+);
+frl_test_ok(
+	empty( $GLOBALS['frl_test_admin_caps']['edit_attachment_lang_en'] )
+	&& empty( $GLOBALS['frl_test_admin_caps']['edit_attachment_lang_ru'] ),
+	'sync_admin_caps never registers caps for excluded post types'
 );
 $first_sync_count = count( $GLOBALS['frl_test_add_cap_log'] );
 frl_lang_perms_sync_admin_caps();

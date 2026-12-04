@@ -68,6 +68,16 @@ const FRL_ADMINBAR_CPT_LIST = array(
 	),
 );
 
+// Post types that get per-language edit capabilities (edit_{post_type}_lang_{slug}).
+const FRL_LANG_CAP_POST_TYPES = array(
+	'page',
+	'post',
+	'service',
+	'lp',
+	'team-member',
+	'university',
+);
+
 // Directory containing custom SVG flag files for the language switcher. `{slug}.svg` (e.g., en.svg, ru.svg).
 const FRL_LANGSWITCHER_FLAGS_DIR = __DIR__ . '/../assets/images/flags';
 

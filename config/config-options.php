@@ -739,7 +739,7 @@ const FRL_DEFAULT_FIELDS = array(
 			),
 			'post_lang_edit_caps'                  => array(
 				'label'             => 'Language Edit Permissions',
-				'description'       => 'Register per-language edit capabilities (edit_{post_type}_lang_{slug}) for role editors. Users with none stay unrestricted; users with one or more can edit only those languages.',
+				'description'       => 'Register per-language edit capabilities for roles. Users with none stay unrestricted; users with one or more can edit only those languages.',
 				'type'              => 'checkbox',
 				'default'           => 0,
 				'sanitize_callback' => 'absint',

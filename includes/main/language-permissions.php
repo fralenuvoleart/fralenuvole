@@ -78,15 +78,25 @@ function frl_lang_perms_cap_prefix( string $post_type ): string {
  * @return array<int, string>
  */
 function frl_lang_perms_get_post_types(): array {
+	$types = defined( 'FRL_LANG_CAP_POST_TYPES' ) && is_array( FRL_LANG_CAP_POST_TYPES )
+		? FRL_LANG_CAP_POST_TYPES
+		: array();
+
+	// Always intersect with Polylang's translatable set, so only translatable post types are exposed.
 	if ( function_exists( 'pll_get_post_types' ) ) {
-		$types = pll_get_post_types( array(), 'names' );
-		if ( is_array( $types ) ) {
-			return array_values( array_filter( array_map( 'strval', $types ) ) );
+		$pll = pll_get_post_types( array(), 'names' );
+		if ( is_array( $pll ) ) {
+			$types = array_values( array_intersect( $types, $pll ) );
 		}
 	}
 
-	$types = get_post_types( array( 'show_ui' => true ), 'names' );
-	return array_values( array_filter( array_map( 'strval', is_array( $types ) ? $types : array() ) ) );
+	// Fall back to all UI post types when the constant is not configured.
+	if ( empty( $types ) ) {
+		$all = get_post_types( array( 'show_ui' => true ), 'names' );
+		return array_values( array_filter( array_map( 'strval', is_array( $all ) ? $all : array() ) ) );
+	}
+
+	return array_values( array_filter( array_map( 'strval', $types ) ) );
 }
 
 /**
