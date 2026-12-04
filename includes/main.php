@@ -25,6 +25,7 @@ require_once __DIR__ . '/main/navigation.php';
 // Load logged-user features (only for logged-in users)
 if ( frl_is_logged_in() ) {
 	require_once __DIR__ . '/main/logged-user.php';
+	require_once __DIR__ . '/main/language-permissions.php';
 }
 
 // Priority 12: after environment enforcement (10), before rewriter (15).
