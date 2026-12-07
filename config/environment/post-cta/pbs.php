@@ -80,7 +80,7 @@ return array(
 			'btn_url'   => 'visa-residency-georgia',
 			'links'     => array(
 				array(
-					'label' => 'Work Permit 2026',
+					'label' => 'Work Permit',
 					'url'   => 'work-permit-georgia',
 				),
 				array(
@@ -90,7 +90,7 @@ return array(
 			),
 		),
 		'work-permit'          => array(
-			'title'     => 'Prepare for Georgia’s 2026 work permit rules',
+			'title'     => 'Need a work permit in Georgia?',
 			'text'      => 'Get compliant work-permit structuring and residency filing tailored to founders, remote employees, and IE holders.',
 			'btn_label' => 'Explore Work Permit Service',
 			'btn_url'   => 'work-permit-georgia',
