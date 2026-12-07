@@ -23,34 +23,8 @@ const PBS_JS_REMOVE_HTML_STRINGS = array(
 	'zh' => '格鲁吉亚公',
 );
 
-// M7 Treated EN blog allowlist (25 posts). Empty array [] rolls out to all eligible posts.
-const PBS_POST_CTA_TARGET_IDS = array(
-	43297,
-	22003,
-	13153,
-	39709,
-	43084,
-	5480,
-	10465,
-	42816,
-	42570,
-	19585,
-	43099,
-	11354,
-	15572,
-	43014,
-	43285,
-	39681,
-	43633,
-	42949,
-	5630,
-	44331,
-	40306,
-	43923,
-	44584,
-	48905,
-	15737,
-);
+// Empty array [] rolls out to all eligible posts (non-empty restricts to specific post IDs).
+const PBS_POST_CTA_TARGET_IDS = array();
 
 const PBS_POST_CTA_CATEGORY_MAP = array(
 	'bank-account'         => 'bank_account',
