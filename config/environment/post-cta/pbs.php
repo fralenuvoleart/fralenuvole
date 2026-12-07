@@ -13,8 +13,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 return array(
-	// Restrict to EN until RU/AR/ZH headlines are translated in Polylang Strings (empty array = all languages).
-	'languages'           => array( 'en' ),
+	// Restrict to EN until RU/AR/ZH headlines are translated in Polylang Strings (empty array = all languages, array( 'en' ) = English only).
+	'languages'           => array(),
 	// Empty array targets all eligible posts; non-empty restricts to specific post IDs.
 	'target_post_ids'     => array(),
 	// Canonical default-language category slugs match 'clusters' directly (translated categories auto-resolve).
