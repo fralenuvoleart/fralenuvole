@@ -460,10 +460,24 @@ const FRL_DEFAULT_FIELDS = array(
 			),
 			'post_cta_shortcode'           => array(
 				'label'             => 'Post CTA Shortcode',
-				'description'       => 'Full Reusable Pattern shortcode (e.g. <code>[wp_reusable_render id="123"]</code>) or shortcode tag. Exits early if unregistered. Works with static HTML or <code>__frl_post_cta_*__</code> tokens.',
+				'description'       => 'Full Reusable Pattern shortcode (e.g. <code>[wp_reusable_render id="123"]</code>) or shortcode tag. Works with static HTML or <code>__frl_post_cta_*__</code> tokens.',
 				'type'              => 'text',
 				'default'           => '',
 				'sanitize_callback' => 'sanitize_text_field',
+			),
+			'post_cta_h2_pos'              => array(
+				'label'             => 'Post CTA H2 Position',
+				'description'       => 'Insert CTA immediately before this 1-based H2 heading (default: 3).',
+				'type'              => 'number',
+				'default'           => 3,
+				'sanitize_callback' => 'absint',
+			),
+			'post_cta_p_pos'               => array(
+				'label'             => 'Post CTA Paragraph Fallback',
+				'description'       => 'Fallback: insert CTA after this 1-based paragraph when fewer H2s exist (default: 4).',
+				'type'              => 'number',
+				'default'           => 4,
+				'sanitize_callback' => 'absint',
 			),
 			'section_title_heartbeat'      => array(
 				'label'       => 'Heartbeat API',

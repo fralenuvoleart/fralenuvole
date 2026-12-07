@@ -95,6 +95,12 @@ function frl_post_cta_get_config( bool $reset = false ): array {
 	$opt_shortcode = function_exists( 'frl_get_option' )
 		? trim( (string) frl_get_option( 'post_cta_shortcode', '' ) )
 		: '';
+	$opt_h2_pos    = function_exists( 'frl_get_option' )
+		? abs( (int) frl_get_option( 'post_cta_h2_pos', 3 ) )
+		: 3;
+	$opt_p_pos     = function_exists( 'frl_get_option' )
+		? abs( (int) frl_get_option( 'post_cta_p_pos', 4 ) )
+		: 4;
 
 	$defaults = array(
 		'shortcode'           => $opt_shortcode,
@@ -108,8 +114,8 @@ function frl_post_cta_get_config( bool $reset = false ): array {
 		'clusters'            => array(),
 		'min_words'           => 500,
 		'min_bytes'           => 2500,
-		'h2_position'         => 3,
-		'paragraph_fallback'  => 4,
+		'h2_position'         => $opt_h2_pos > 0 ? $opt_h2_pos : 3,
+		'paragraph_fallback'  => $opt_p_pos > 0 ? $opt_p_pos : 4,
 	);
 
 	$site_config = function_exists( 'apply_filters' )

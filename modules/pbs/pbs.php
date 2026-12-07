@@ -105,10 +105,6 @@ function frl_pbs_post_cta_config( array $config ): array {
 			'category_map'        => PBS_POST_CTA_CATEGORY_MAP,
 			'excluded_categories' => PBS_POST_CTA_EXCLUDED_CATEGORIES,
 			'clusters'            => PBS_POST_CTA_CLUSTERS,
-			'min_words'           => 500,
-			'min_bytes'           => 2500,
-			'h2_position'         => 3,
-			'paragraph_fallback'  => 4,
 		)
 	);
 }
