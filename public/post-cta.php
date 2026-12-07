@@ -5,7 +5,7 @@
  * Injects a cached mid-article CTA shortcode on configured post types.
  * Works out of the box on any site with a static Reusable Pattern shortcode
  * configured in Website Settings (e.g. [wp_reusable_render id="123"]), and
- * automatically swaps __frl_post_cta_*__ tokens when clusters are supplied via
+ * automatically swaps @frl_post_cta_*@ tokens when clusters are supplied via
  * the `frl_post_cta_config` filter.
  *
  * @package Fralenuvole
@@ -105,6 +105,7 @@ function frl_post_cta_get_config( bool $reset = false ): array {
 	$defaults = array(
 		'shortcode'           => $opt_shortcode,
 		'post_types'          => array( 'post' ),
+		'languages'           => array(),
 		'target_post_ids'     => defined( 'FRL_POST_CTA_TARGET_IDS' ) && is_array( FRL_POST_CTA_TARGET_IDS )
 			? FRL_POST_CTA_TARGET_IDS
 			: array(),
@@ -118,11 +119,26 @@ function frl_post_cta_get_config( bool $reset = false ): array {
 		'paragraph_fallback'  => $opt_p_pos > 0 ? $opt_p_pos : 4,
 	);
 
-	$site_config = function_exists( 'apply_filters' )
-		? apply_filters( 'frl_post_cta_config', array() )
-		: array();
+	$env_config = array();
+	if ( function_exists( 'frl_environment_get_config' ) && defined( 'FRL_DIR_PATH' ) ) {
+		$env_data   = frl_environment_get_config();
+		$env_prefix = preg_replace( '/[^a-z0-9_-]/i', '', (string) ( $env_data['prefix'] ?? '' ) );
+		if ( '' !== $env_prefix ) {
+			$env_file = FRL_DIR_PATH . 'config/environment/post-cta/' . $env_prefix . '.php';
+			if ( is_readable( $env_file ) ) {
+				$loaded = include $env_file;
+				if ( is_array( $loaded ) ) {
+					$env_config = $loaded;
+				}
+			}
+		}
+	}
 
-	$merged = is_array( $site_config ) ? array_merge( $defaults, $site_config ) : $defaults;
+	$site_config = function_exists( 'apply_filters' )
+		? apply_filters( 'frl_post_cta_config', $env_config )
+		: $env_config;
+
+	$merged = is_array( $site_config ) ? array_merge( $defaults, $site_config ) : array_merge( $defaults, $env_config );
 
 	// Admin Website Settings shortcode takes precedence when explicitly filled in.
 	if ( '' !== $opt_shortcode && empty( $site_config['force_shortcode'] ) ) {
@@ -139,21 +155,20 @@ function frl_post_cta_get_config( bool $reset = false ): array {
  * @return void
  */
 function frl_post_cta_maybe_attach(): void {
-	// Fast exit on non-singular pages (home, archives, search) before loading site config.
-	if ( ! is_singular() ) {
-		return;
+	$post_types = function_exists( 'apply_filters' )
+		? apply_filters( 'frl_post_cta_post_types', array( 'post' ) )
+		: array( 'post' );
+	if ( empty( $post_types ) || ! is_array( $post_types ) ) {
+		$post_types = array( 'post' );
 	}
 
-	$config     = frl_post_cta_get_config();
-	$post_types = ! empty( $config['post_types'] ) && is_array( $config['post_types'] )
-		? $config['post_types']
-		: array( 'post' );
-
+	// Fast exit on non-post pages (home, services, pages, archives) before loading per-site config.
 	if ( ! is_singular( $post_types ) ) {
 		return;
 	}
 
-	$tag = frl_post_cta_parse_shortcode_tag( (string) ( $config['shortcode'] ?? '' ) );
+	$config = frl_post_cta_get_config();
+	$tag    = frl_post_cta_parse_shortcode_tag( (string) ( $config['shortcode'] ?? '' ) );
 	if ( '' === $tag || ! shortcode_exists( $tag ) ) {
 		return;
 	}
@@ -190,6 +205,39 @@ function frl_post_cta_meets_min_length( string $html, int $min_words ): bool {
 }
 
 /**
+ * Map a translated category term back to its default-language slug via Fralenuvole's translator service.
+ *
+ * @param object $term WP_Term object.
+ * @return string Canonical (default-language) category slug.
+ */
+function frl_post_cta_canonical_term_slug( object $term ): string {
+	$slug = (string) ( $term->slug ?? '' );
+	if ( '' === $slug || empty( $term->term_id ) ) {
+		return $slug;
+	}
+
+	if ( ! class_exists( 'Frl_Translation_Service' ) || ! function_exists( 'frl_get_default_language' ) || ! function_exists( 'get_term' ) ) {
+		return $slug;
+	}
+
+	$default_lang = frl_get_default_language();
+	if ( '' === $default_lang ) {
+		return $slug;
+	}
+
+	$translations = Frl_Translation_Service::get_instance()->get_term_translations( (int) $term->term_id );
+	$default_id   = (int) ( $translations[ $default_lang ] ?? 0 );
+	if ( $default_id > 0 && $default_id !== (int) $term->term_id ) {
+		$default_term = get_term( $default_id, 'category' );
+		if ( is_object( $default_term ) && ( ! function_exists( 'is_wp_error' ) || ! is_wp_error( $default_term ) ) && ! empty( $default_term->slug ) ) {
+			return (string) $default_term->slug;
+		}
+	}
+
+	return $slug;
+}
+
+/**
  * Check whether a post belongs solely to excluded categories.
  *
  * @param int   $post_id Post ID.
@@ -208,16 +256,18 @@ function frl_post_cta_is_excluded_category( int $post_id, array $config ): bool 
 	}
 
 	$category_map = is_array( $config['category_map'] ?? null ) ? $config['category_map'] : array();
+	$clusters     = is_array( $config['clusters'] ?? null ) ? $config['clusters'] : array();
 	$has_excluded = false;
 
 	foreach ( $terms as $term ) {
 		if ( ! is_object( $term ) || empty( $term->slug ) ) {
 			continue;
 		}
-		if ( isset( $category_map[ $term->slug ] ) ) {
+		$canonical = frl_post_cta_canonical_term_slug( $term );
+		if ( isset( $clusters[ $canonical ] ) || isset( $category_map[ $canonical ] ) ) {
 			return false;
 		}
-		if ( in_array( $term->slug, $excluded, true ) ) {
+		if ( in_array( $canonical, $excluded, true ) || in_array( $term->slug, $excluded, true ) ) {
 			$has_excluded = true;
 		}
 	}
@@ -276,15 +326,16 @@ function frl_post_cta_resolve_cluster( int $post_id, array $config, bool $reset 
 		if ( ! is_object( $term ) || empty( $term->slug ) ) {
 			continue;
 		}
-		if ( in_array( $term->slug, $excluded, true ) ) {
+		$canonical = frl_post_cta_canonical_term_slug( $term );
+		if ( in_array( $canonical, $excluded, true ) || in_array( $term->slug, $excluded, true ) ) {
 			continue;
 		}
-		if ( isset( $clusters[ $term->slug ] ) ) {
-			$resolved[ $memo_key ] = $term->slug;
-			return $term->slug;
+		if ( isset( $clusters[ $canonical ] ) ) {
+			$resolved[ $memo_key ] = $canonical;
+			return $canonical;
 		}
-		if ( isset( $category_map[ $term->slug ] ) ) {
-			$mapped = (string) $category_map[ $term->slug ];
+		if ( isset( $category_map[ $canonical ] ) ) {
+			$mapped = (string) $category_map[ $canonical ];
 			if ( isset( $clusters[ $mapped ] ) ) {
 				$resolved[ $memo_key ] = $mapped;
 				return $mapped;
@@ -360,9 +411,14 @@ function frl_post_cta_resolve_url( string $slug_or_url ): string {
 		return $slug_or_url;
 	}
 
-	if ( function_exists( 'frl_process_permalink_patterns' ) ) {
+	if ( function_exists( 'frl_get_translation_permalink' ) ) {
+		$resolved = (string) frl_get_translation_permalink( trim( $slug_or_url, '#' ) );
+		if ( '' !== $resolved && '#' !== $resolved ) {
+			return $resolved;
+		}
+	} elseif ( function_exists( 'frl_process_permalink_patterns' ) ) {
 		$resolved = (string) frl_process_permalink_patterns( '##' . trim( $slug_or_url, '#' ) . '##' );
-		if ( '' !== $resolved && false === strpos( $resolved, '##' ) ) {
+		if ( '' !== $resolved && '#' !== $resolved && false === strpos( $resolved, '##' ) ) {
 			return $resolved;
 		}
 	}
@@ -414,32 +470,60 @@ function frl_post_cta_render( string $shortcode, string $cluster, array $config,
 			return '';
 		}
 
-		// Fast path: static HTML without __frl_post_cta_*__ tokens returns untouched.
-		if ( '' === $cluster || empty( $data ) || false === strpos( $html, '__frl_post_cta_' ) ) {
+		$has_tokens = false !== strpos( $html, '@frl_post_cta_' );
+
+		// Static HTML without placeholders returns untouched; unfilled placeholders with no topic hide the block.
+		if ( ! $has_tokens ) {
 			return $html;
+		}
+		if ( '' === $cluster || empty( $data ) ) {
+			return '';
 		}
 
 		$links_html = '';
 		if ( ! empty( $data['links'] ) && is_array( $data['links'] ) ) {
 			$parts = array();
 			foreach ( $data['links'] as $link ) {
-				if ( ! is_array( $link ) || empty( $link['label'] ) || empty( $link['url'] ) ) {
+				$raw_url   = is_array( $link ) ? (string) ( $link['url'] ?? '' ) : ( is_string( $link ) ? $link : '' );
+				$raw_label = is_array( $link ) ? (string) ( $link['label'] ?? '' ) : '';
+				if ( '' === $raw_url ) {
 					continue;
 				}
-				$l_label = frl_post_cta_translate( (string) $link['label'] );
-				$l_url   = frl_post_cta_resolve_url( (string) $link['url'] );
+				if ( '' === $raw_label && function_exists( 'get_page_by_path' ) ) {
+					$slug_clean = trim( $raw_url, '/#' );
+					$page_obj   = get_page_by_path( $slug_clean, OBJECT, array( 'service', 'page', 'post' ) );
+					if ( is_object( $page_obj ) && ! empty( $page_obj->ID ) ) {
+						$active_lang = function_exists( 'frl_get_language' ) ? (string) frl_get_language() : '';
+						$translated  = ( '' !== $active_lang && function_exists( 'frl_get_post_translation' ) )
+							? frl_get_post_translation( (int) $page_obj->ID, $active_lang )
+							: 0;
+						$target_id   = $translated ? (int) $translated : (int) $page_obj->ID;
+						$raw_label   = function_exists( 'get_the_title' )
+							? (string) get_the_title( $target_id )
+							: (string) ( $page_obj->post_title ?? '' );
+					}
+				}
+				if ( '' === $raw_label ) {
+					continue;
+				}
+				$l_label = frl_post_cta_translate( $raw_label );
+				$l_url   = frl_post_cta_resolve_url( $raw_url );
 				$parts[] = '<a class="frl-cta-post__link" href="' . esc_url( $l_url ) . '">' . esc_html( $l_label ) . '</a>';
 			}
 			$links_html = implode( ' · ', $parts );
 		}
 
+		$btn_url = esc_url( frl_post_cta_resolve_url( (string) ( $data['btn_url'] ?? '' ) ) );
+
 		$tokens = array(
-			'__frl_post_cta_cluster__'   => esc_attr( $cluster ),
-			'__frl_post_cta_title__'     => esc_html( frl_post_cta_translate( (string) ( $data['title'] ?? '' ) ) ),
-			'__frl_post_cta_text__'      => esc_html( frl_post_cta_translate( (string) ( $data['text'] ?? '' ) ) ),
-			'__frl_post_cta_btn_label__' => esc_html( frl_post_cta_translate( (string) ( $data['btn_label'] ?? '' ) ) ),
-			'__frl_post_cta_btn_url__'   => esc_url( frl_post_cta_resolve_url( (string) ( $data['btn_url'] ?? '' ) ) ),
-			'__frl_post_cta_links__'     => $links_html,
+			'@frl_post_cta_cluster@'         => esc_attr( $cluster ),
+			'@frl_post_cta_title@'           => esc_html( frl_post_cta_translate( (string) ( $data['title'] ?? '' ) ) ),
+			'@frl_post_cta_text@'            => esc_html( frl_post_cta_translate( (string) ( $data['text'] ?? '' ) ) ),
+			'@frl_post_cta_btn_label@'       => esc_html( frl_post_cta_translate( (string) ( $data['btn_label'] ?? '' ) ) ),
+			'http://@frl_post_cta_btn_url@'  => $btn_url,
+			'https://@frl_post_cta_btn_url@' => $btn_url,
+			'@frl_post_cta_btn_url@'         => $btn_url,
+			'@frl_post_cta_links@'           => $links_html,
 		);
 
 		return strtr( $html, $tokens );
@@ -465,14 +549,18 @@ function frl_post_cta_render( string $shortcode, string $cluster, array $config,
  * @return bool
  */
 function frl_post_cta_has_manual_override( int $post_id, string $content, string $shortcode ): bool {
-	if ( false !== strpos( $content, $shortcode ) || false !== strpos( $content, 'frl-cta-post' ) ) {
+	$needle = str_replace( "'", '"', $shortcode );
+	if ( false !== strpos( str_replace( "'", '"', $content ), $needle ) || false !== strpos( $content, 'frl-cta-post' ) ) {
 		return true;
 	}
 
 	if ( function_exists( 'get_post' ) ) {
 		$post = get_post( $post_id );
-		if ( is_object( $post ) && ! empty( $post->post_content ) && false !== strpos( (string) $post->post_content, $shortcode ) ) {
-			return true;
+		if ( is_object( $post ) && ! empty( $post->post_content ) ) {
+			$raw = str_replace( "'", '"', (string) $post->post_content );
+			if ( false !== strpos( $raw, $needle ) ) {
+				return true;
+			}
 		}
 	}
 
@@ -507,7 +595,13 @@ function frl_post_cta_inject_content( string $content ): string {
 		return $content;
 	}
 
-	// Non-empty allowlist restricts injection to M7 Treated posts; empty array targets all eligible posts.
+	// Optional language allowlist (empty array = all languages).
+	$languages = is_array( $config['languages'] ?? null ) ? $config['languages'] : array();
+	if ( ! empty( $languages ) && function_exists( 'frl_get_language' ) && ! in_array( (string) frl_get_language(), $languages, true ) ) {
+		return $content;
+	}
+
+	// Non-empty allowlist restricts injection to specific posts; empty array targets all eligible posts.
 	$target_ids = is_array( $config['target_post_ids'] ?? null ) ? $config['target_post_ids'] : array();
 	if ( ! empty( $target_ids ) && ! in_array( $post_id, $target_ids, true ) ) {
 		return $content;

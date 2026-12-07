@@ -159,7 +159,7 @@ add_shortcode(
 	'wp_reusable_render',
 	static function ( $atts ) {
 		if ( '100' === ( $atts['id'] ?? '' ) ) {
-			return '<aside class="frl-cta-post" data-cluster="__frl_post_cta_cluster__"><p class="frl-cta-post__title">__frl_post_cta_title__</p><p class="frl-cta-post__text">__frl_post_cta_text__</p><a class="frl-cta-post__btn" href="__frl_post_cta_btn_url__">__frl_post_cta_btn_label__</a><div class="frl-cta-post__links">__frl_post_cta_links__</div></aside>';
+			return '<aside class="frl-cta-post" data-cluster="@frl_post_cta_cluster@"><p class="frl-cta-post__title">@frl_post_cta_title@</p><p class="frl-cta-post__text">@frl_post_cta_text@</p><a class="frl-cta-post__btn" href="@frl_post_cta_btn_url@">@frl_post_cta_btn_label@</a><div class="frl-cta-post__links">@frl_post_cta_links@</div></aside>';
 		}
 		return '<aside class="frl-cta-post"><p class="frl-cta-post__title">Static Site CTA</p></aside>';
 	}
@@ -229,7 +229,7 @@ frl_test_same( $long_doc, frl_post_cta_inject_content( $long_doc ), 'skips Contr
 $frl_post_cta_test_ctx['post_id'] = 43297;
 $out_treated                      = frl_post_cta_inject_content( $long_doc );
 frl_test_ok( false !== strpos( $out_treated, 'Open a Georgian Bank Account' ), 'swaps title token on Treated post' );
-frl_test_ok( false === strpos( $out_treated, '__frl_post_cta_' ), 'no raw sentinels left in output' );
+frl_test_ok( false === strpos( $out_treated, '@frl_post_cta_' ), 'no raw sentinels left in output' );
 frl_test_ok( strpos( $out_treated, 'class="frl-cta-post"' ) < strpos( $out_treated, '<h2>Third</h2>' ), 'CTA appears before 3rd <h2>' );
 
 // Static HTML shortcode inside cluster mode works gracefully without placeholders.
@@ -268,5 +268,15 @@ add_shortcode(
 );
 $render_v2 = frl_post_cta_render( '[wp_reusable_render id="200"]', '', $active_config );
 frl_test_ok( false !== strpos( $render_v2, 'Updated Pattern V2' ) && $render_v1 !== $render_v2, 'editing Reusable Pattern post_modified_gmt busts render cache' );
+
+// 7d. Unfilled @frl_post_cta_*@ placeholders with no topic config hide the block instead of leaking tokens.
+add_shortcode(
+	'wp_reusable_render',
+	static function () {
+		return '<aside class="frl-cta-post"><p>@frl_post_cta_title@</p></aside>';
+	}
+);
+$render_unfilled = frl_post_cta_render( '[wp_reusable_render id="300"]', '', array(), true );
+frl_test_same( '', $render_unfilled, 'hides block when placeholders exist but no topic config is present' );
 
 frl_test_done();
