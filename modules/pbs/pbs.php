@@ -27,6 +27,13 @@ add_filter(
 	2
 );
 
+add_filter(
+	'frl_post_cta_config',
+	'frl_pbs_post_cta_config',
+	10,
+	1
+);
+
 /**
  * Add common scripts on frontend requests only (when active language has configured substrings).
  */
@@ -55,7 +62,6 @@ function frl_pbs_load_public_scripts() {
 	wp_localize_script( $handle, 'pbsSettings', $data );
 }
 
-
 /** Set the Service-Type field default value. */
 function frl_pbs_set_monday_field( $form, $preview ) {
 	/** @disregard P1010 Undefined type */
@@ -81,4 +87,28 @@ function frl_pbs_set_monday_field( $form, $preview ) {
 	}
 
 	return $form;
+}
+
+/**
+ * Supply PB Services site configuration for the site-agnostic Post CTA injector.
+ *
+ * @param array $config Existing config.
+ * @return array
+ */
+function frl_pbs_post_cta_config( array $config ): array {
+	return array_merge(
+		$config,
+		array(
+			'post_types'          => array( 'post' ),
+			'target_post_ids'     => PBS_POST_CTA_TARGET_IDS,
+			'meta_key'            => 'frl_post_cta_cluster',
+			'category_map'        => PBS_POST_CTA_CATEGORY_MAP,
+			'excluded_categories' => PBS_POST_CTA_EXCLUDED_CATEGORIES,
+			'clusters'            => PBS_POST_CTA_CLUSTERS,
+			'min_words'           => 500,
+			'min_bytes'           => 2500,
+			'h2_position'         => 3,
+			'paragraph_fallback'  => 4,
+		)
+	);
 }

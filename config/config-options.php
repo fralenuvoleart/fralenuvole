@@ -446,6 +446,25 @@ const FRL_DEFAULT_FIELDS = array(
 				',
 				'sanitize_callback' => 'sanitize_textarea_field',
 			),
+			'section_title_post_cta'       => array(
+				'label'       => 'Post CTA Injection',
+				'description' => 'Inject a cached mid-article CTA block on posts (static pattern/shortcode out of the box, or cluster-aware via frl_post_cta_config).',
+				'type'        => 'section_title',
+			),
+			'post_cta_enabled'             => array(
+				'label'             => 'Enable Post CTA Injection',
+				'description'       => 'Inject the configured Reusable Pattern or shortcode before the 3rd H2 (fallback: after 4th paragraph).',
+				'type'              => 'checkbox',
+				'default'           => 0,
+				'sanitize_callback' => 'absint',
+			),
+			'post_cta_shortcode'           => array(
+				'label'             => 'Post CTA Shortcode',
+				'description'       => 'Full Reusable Pattern shortcode (e.g. <code>[wp_reusable_render id="123"]</code>) or shortcode tag. Exits early if unregistered. Works with static HTML or <code>__frl_post_cta_*__</code> tokens.',
+				'type'              => 'text',
+				'default'           => '',
+				'sanitize_callback' => 'sanitize_text_field',
+			),
 			'section_title_heartbeat'      => array(
 				'label'       => 'Heartbeat API',
 				'description' => 'Control WordPress Heartbeat API frequency per context',

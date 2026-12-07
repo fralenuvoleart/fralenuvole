@@ -17,6 +17,11 @@ add_filter( 'rest_endpoints', 'frl_disable_rest_endpoints', 10, 1 );
 if ( frl_is_valid_frontend_page_request() ) {
 	require_once __DIR__ . '/performance.php';
 
+	if ( '1' === (string) frl_get_option( 'post_cta_enabled' ) ) {
+		require_once __DIR__ . '/post-cta.php';
+		frl_post_cta_init();
+	}
+
 	add_action( 'wp_head', 'frl_add_header_html', 0, 0 );
 	add_action( 'wp_head', 'frl_add_header_scripts', 0, 0 );
 	add_action( 'wp_footer', 'frl_add_footer_html', 10, 0 );

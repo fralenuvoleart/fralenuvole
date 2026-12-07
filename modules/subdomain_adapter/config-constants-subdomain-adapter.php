@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @example
  *   On pbservices.ge, RU content → ru.pbservices.ge, AR → ar.pbservices.ge.
- *   On staging.pbservices.ge, only RU is mapped (to same production subdomain).
+ *   On stg-pbservicesge-staging.kinsta.cloud, only RU is mapped (to same production subdomain).
  *   EN is the default on both (no prefix on main domain).
  *
  * @see Frl_Subdomain_Adapter::detect()
@@ -29,12 +29,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 define(
 	'FRL_SUBDOMAIN_ADAPTER_MAP',
 	array(
-		'pbservices.ge'         => array(
+		'pbservices.ge'                         => array(
 			'ru'           => 'ru.pbservices.ge',
 			// Future: 'ar' => 'ar.pbservices.ge',
 			'default_lang' => 'en',
 		),
-		'staging.pbservices.ge' => array(
+		'stg-pbservicesge-staging.kinsta.cloud' => array(
 			'ru'           => 'ru.pbservices.ge',
 			'default_lang' => 'en',
 		),
