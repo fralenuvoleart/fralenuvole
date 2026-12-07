@@ -260,7 +260,7 @@ function frl_post_cta_resolve_cluster( int $post_id, array $config, bool $reset 
 	}
 
 	$category_map = is_array( $config['category_map'] ?? null ) ? $config['category_map'] : array();
-	if ( empty( $category_map ) || ! function_exists( 'get_the_terms' ) ) {
+	if ( ! function_exists( 'get_the_terms' ) ) {
 		$resolved[ $memo_key ] = '';
 		return '';
 	}
@@ -278,6 +278,10 @@ function frl_post_cta_resolve_cluster( int $post_id, array $config, bool $reset 
 		}
 		if ( in_array( $term->slug, $excluded, true ) ) {
 			continue;
+		}
+		if ( isset( $clusters[ $term->slug ] ) ) {
+			$resolved[ $memo_key ] = $term->slug;
+			return $term->slug;
 		}
 		if ( isset( $category_map[ $term->slug ] ) ) {
 			$mapped = (string) $category_map[ $term->slug ];

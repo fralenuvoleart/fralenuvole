@@ -26,14 +26,10 @@ const PBS_JS_REMOVE_HTML_STRINGS = array(
 // Empty array [] rolls out to all eligible posts (non-empty restricts to specific post IDs).
 const PBS_POST_CTA_TARGET_IDS = array();
 
+// Only non-canonical aliases (e.g. finance-investment, or future RU/AR/ZH slugs) need mapping here;
+// canonical EN category slugs match PBS_POST_CTA_CLUSTERS directly.
 const PBS_POST_CTA_CATEGORY_MAP = array(
-	'bank-account'         => 'bank_account',
-	'company-registration' => 'company',
-	'visa-residency'       => 'residency',
-	'law-taxes'            => 'tax_legal',
-	'real-estate'          => 'real_estate',
-	'licensing'            => 'crypto_lic',
-	'finance-investment'   => 'bank_account',
+	'finance-investment' => 'bank-account',
 );
 
 const PBS_POST_CTA_EXCLUDED_CATEGORIES = array(
@@ -44,7 +40,7 @@ const PBS_POST_CTA_EXCLUDED_CATEGORIES = array(
 );
 
 const PBS_POST_CTA_CLUSTERS = array(
-	'bank_account' => array(
+	'bank-account'         => array(
 		'title'     => 'Need a Georgian bank account opened remotely?',
 		'text'      => 'Our Tbilisi legal team handles KYC pre-checks, PoA filings, and Bank of Georgia / TBC onboarding end to end.',
 		'btn_label' => 'Explore Bank Account Service',
@@ -60,7 +56,7 @@ const PBS_POST_CTA_CLUSTERS = array(
 			),
 		),
 	),
-	'ie'           => array(
+	'ie'                   => array(
 		'title'     => 'Register your 1% Small Business Status in Georgia',
 		'text'      => 'Complete remote IE registration, tax-portal activation, and monthly 1% filing compliance without flying to Tbilisi.',
 		'btn_label' => 'Explore IE Registration Service',
@@ -76,7 +72,7 @@ const PBS_POST_CTA_CLUSTERS = array(
 			),
 		),
 	),
-	'company'      => array(
+	'company-registration' => array(
 		'title'     => 'Ready to register your company in Georgia?',
 		'text'      => 'Remote LLC, Virtual Zone, or Free Zone setup with Public Registry filing, legal address, and corporate bank support.',
 		'btn_label' => 'Explore Company Registration',
@@ -92,7 +88,7 @@ const PBS_POST_CTA_CLUSTERS = array(
 			),
 		),
 	),
-	'residency'    => array(
+	'visa-residency'       => array(
 		'title'     => 'Applying for a Georgian residence permit?',
 		'text'      => 'Our immigration lawyers prepare your application, translations, and Public Service Hall filing to avoid preventable refusals.',
 		'btn_label' => 'Explore Visa & Residency Service',
@@ -108,7 +104,7 @@ const PBS_POST_CTA_CLUSTERS = array(
 			),
 		),
 	),
-	'work_permit'  => array(
+	'work-permit'          => array(
 		'title'     => 'Prepare for Georgia’s 2026 work permit rules',
 		'text'      => 'Get compliant work-permit structuring and residency filing tailored to founders, remote employees, and IE holders.',
 		'btn_label' => 'Explore Work Permit Service',
@@ -124,7 +120,7 @@ const PBS_POST_CTA_CLUSTERS = array(
 			),
 		),
 	),
-	'tax_legal'    => array(
+	'law-taxes'            => array(
 		'title'     => 'Need Georgian tax or legal structuring?',
 		'text'      => 'Work with licensed Georgian tax advisors on 183-day / HNWI residency, VAT, corporate tax, and Revenue Service compliance.',
 		'btn_label' => 'Explore Tax Residency Service',
@@ -140,7 +136,7 @@ const PBS_POST_CTA_CLUSTERS = array(
 			),
 		),
 	),
-	'real_estate'  => array(
+	'real-estate'          => array(
 		'title'     => 'Buying property in Georgia safely—even remotely?',
 		'text'      => 'Independent legal due diligence, developer contract review, PoA closing, and Public Registry title transfer.',
 		'btn_label' => 'Explore Real Estate Legal Support',
@@ -156,7 +152,7 @@ const PBS_POST_CTA_CLUSTERS = array(
 			),
 		),
 	),
-	'crypto_lic'   => array(
+	'licensing'            => array(
 		'title'     => 'Setting up a VASP or crypto structure in Georgia?',
 		'text'      => 'Full National Bank of Georgia licensing, AML/KYC policies, and compliant corporate banking for crypto businesses.',
 		'btn_label' => 'Explore Crypto License Service',
@@ -172,7 +168,7 @@ const PBS_POST_CTA_CLUSTERS = array(
 			),
 		),
 	),
-	'apostille'    => array(
+	'apostille'            => array(
 		'title'     => 'Need documents notarized or apostilled in Georgia?',
 		'text'      => 'Fast certified translations, notarization, and apostille/legalization handled locally in Tbilisi with worldwide courier delivery.',
 		'btn_label' => 'Explore Apostille & Notary Service',
