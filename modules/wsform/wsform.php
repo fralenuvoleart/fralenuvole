@@ -48,6 +48,26 @@ add_filter(
 );
 
 /**
+ * Override `ver` param on the `ws-form-external-intl-tel-input` script handle
+ * so the 19.2.19 build of the international telephone input is loaded
+ * instead of cached stale copies.
+ */
+add_filter(
+	'script_loader_src',
+	function (
+		$src,
+		$handle
+	) {
+		if ( 'ws-form-external-intl-tel-input' === $handle ) {
+			$src = add_query_arg( 'ver', '19.2.19', remove_query_arg( 'ver', $src ) );
+		}
+		return $src;
+	},
+	20,
+	2
+);
+
+/**
  * Initialize WS Form additional features
  */
 function frl_wsf_init() {
