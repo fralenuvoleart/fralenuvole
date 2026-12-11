@@ -8,11 +8,17 @@
         "${workspaceFolder}/.dev/stubs"
     ],
     "intelephense.files.exclude": [
-        "vendor/**"
+        "vendor/**",
+        "assets/fonts/**"
     ],
+    "search.exclude": {
+        "**/assets/fonts/**": true,
+        "**/assets/images/**": true
+    },
     "files.watcherExclude": {
         ".dev/stubs/**": true,
-        "vendor/**": true
+        "vendor/**": true,
+        "**/assets/fonts/**": true
     },
     "files.exclude": {
         ".dev/stubs": true
