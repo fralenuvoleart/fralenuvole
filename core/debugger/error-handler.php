@@ -106,8 +106,9 @@ function _frl_errors_get_rules(): array {
  */
 function frl_errors_handle_error( $errlevel, $errstring, $errfile, $errline ): bool {
 	// Respect the current error_reporting mask (@ on PHP 8 and the level settings).
+	// Returning true suppresses the standard PHP error handler so unmasked errors do not leak to debug.log.
 	if ( ! ( error_reporting() & $errlevel ) ) {
-		return false;
+		return true;
 	}
 
 	// Fatal errors must not be swallowed: let PHP log once and halt.
@@ -165,7 +166,8 @@ function frl_errors_handle_error( $errlevel, $errstring, $errfile, $errline ): b
 
 		// Suppress errors originating outside the plugin directory if enabled (cached as null).
 		if ( frl_get_option( 'error_reporting_plugin', false ) ) {
-			if ( ! empty( $errfile ) && ! str_contains( $errfile, FRL_DIR_PATH ) ) {
+			$norm_file = str_replace( '\\', '/', $errfile );
+			if ( '' === $norm_file || ! defined( 'FRL_DIR_PATH' ) || ! str_contains( $norm_file, str_replace( '\\', '/', FRL_DIR_PATH ) ) ) {
 				$detailed_log_cache[ $error_signature ] = null;
 				return true;
 			}
@@ -311,7 +313,7 @@ function frl_errors_is_suppression_match( $errstring ): bool {
 		return false;
 	}
 
-	$clean_errstr = strip_tags( $errstring );
+	$clean_errstr = html_entity_decode( strip_tags( (string) $errstring ), ENT_QUOTES, 'UTF-8' );
 
 	foreach ( $suppress_rules_config as $rule ) {
 		if ( ! frl_is_array_not_empty( $rule ) ) {
