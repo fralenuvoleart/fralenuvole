@@ -156,6 +156,20 @@ function frl_wsf_translate_fields( $form, $preview ) {
 			$field->label = frl_get_translation( $field->label );
 		}
 
+		// Translate international phone validation labels.
+		if ( empty( $field->meta->hidden ) && isset( $field->type, $field->meta ) && 'tel' === $field->type && is_object( $field->meta ) ) {
+			foreach ( array(
+				'intl_tel_input_label_number',
+				'intl_tel_input_label_country_code',
+				'intl_tel_input_label_short',
+				'intl_tel_input_label_long',
+			) as $tel_label_key ) {
+				if ( isset( $field->meta->$tel_label_key ) && is_string( $field->meta->$tel_label_key ) && '' !== $field->meta->$tel_label_key ) {
+					$field->meta->$tel_label_key = frl_get_translation( $field->meta->$tel_label_key );
+				}
+			}
+		}
+
 		// Translate fields
 		if ( isset( $field->meta->class_field ) && str_contains( $field->meta->class_field, FRL_PREFIX . '-translate' ) ) {
 
