@@ -76,7 +76,7 @@ const FRL_ENV_DEFAULT = array(
 			'EUR' => 3.0,
 			'USD' => 2.75,
 		),
-		'round'    => 5,
+		'round'    => 10,
 	),
 );
 

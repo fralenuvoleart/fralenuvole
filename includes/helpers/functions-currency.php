@@ -43,7 +43,7 @@ function frl_currency_get_config(): array {
 			'EUR' => 3.0,
 			'USD' => 2.75,
 		),
-		'round'    => 5,
+		'round'    => 10,
 	);
 
 	$env_cfg = array();
@@ -281,7 +281,7 @@ function frl_convert_currency( $amount, string $from, string $to, ?int $round_to
 	}
 
 	$config = frl_currency_get_config();
-	$step   = $round_to !== null ? $round_to : (int) ( $config['round'] ?? 5 );
+	$step   = $round_to !== null ? $round_to : (int) ( $config['round'] ?? 10 );
 
 	if ( $from_code === $to_code ) {
 		$converted = (float) $clean;

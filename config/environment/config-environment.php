@@ -52,7 +52,7 @@ const FRL_ENV_PBS_TEMPLATE = array(
 				'GEL' => array(
 					'from'     => 'EUR',
 					'subfield' => 'price-eur',
-					'round'    => 5,
+					'round'    => 10,
 					'fallback' => 'price',
 				),
 			),
