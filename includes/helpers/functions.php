@@ -26,6 +26,7 @@ require_once FRL_DIR_PATH . 'includes/helpers/functions-slug-helpers.php';
 require_once FRL_DIR_PATH . 'includes/helpers/functions-translator-helpers.php';
 require_once FRL_DIR_PATH . 'includes/helpers/functions-modules.php';
 require_once FRL_DIR_PATH . 'includes/helpers/functions-schema.php';
+require_once FRL_DIR_PATH . 'includes/helpers/functions-currency.php';
 require_once FRL_DIR_PATH . 'includes/helpers/functions-webhook.php';
 
 /*

@@ -391,19 +391,43 @@ function frl_schema_generator_build_service_offer_catalog( int $post_id ): ?arra
 		}
 
 		$specs = array();
-		foreach ( $config['prices'] as $currency => $subfield ) {
-			if ( ! is_string( $currency ) || $currency === '' || ! is_string( $subfield ) || $subfield === '' ) {
+		foreach ( $config['prices'] as $currency => $price_spec ) {
+			if ( ! is_string( $currency ) || $currency === '' ) {
 				continue;
 			}
-			if ( ! isset( $row[ $subfield ] ) || ! is_scalar( $row[ $subfield ] ) ) {
+
+			$numeric_price = null;
+
+			if ( is_array( $price_spec ) ) {
+				$src_field = isset( $price_spec['subfield'] ) && is_string( $price_spec['subfield'] ) ? $price_spec['subfield'] : '';
+				$from_curr = isset( $price_spec['from'] ) && is_string( $price_spec['from'] ) ? $price_spec['from'] : '';
+				$round_to  = isset( $price_spec['round'] ) && is_numeric( $price_spec['round'] ) ? (int) $price_spec['round'] : null;
+
+				if ( $src_field !== '' && $from_curr !== '' && isset( $row[ $src_field ] ) && is_scalar( $row[ $src_field ] ) && function_exists( 'frl_convert_currency' ) ) {
+					$numeric_price = frl_convert_currency( $row[ $src_field ], $from_curr, $currency, $round_to );
+				}
+
+				if ( $numeric_price === null && ! empty( $price_spec['fallback'] ) && is_string( $price_spec['fallback'] ) ) {
+					$fb_field = $price_spec['fallback'];
+					if ( isset( $row[ $fb_field ] ) && is_scalar( $row[ $fb_field ] ) ) {
+						$clean_fb = str_replace( array( ',', ' ' ), '', trim( (string) $row[ $fb_field ] ) );
+						if ( is_numeric( $clean_fb ) && (float) $clean_fb > 0 ) {
+							$numeric_price = str_contains( $clean_fb, '.' ) ? (float) $clean_fb : (int) $clean_fb;
+						}
+					}
+				}
+			} elseif ( is_string( $price_spec ) && $price_spec !== '' && isset( $row[ $price_spec ] ) && is_scalar( $row[ $price_spec ] ) ) {
+				$clean_price = str_replace( array( ',', ' ' ), '', trim( (string) $row[ $price_spec ] ) );
+				if ( is_numeric( $clean_price ) && (float) $clean_price > 0 ) {
+					$numeric_price = str_contains( $clean_price, '.' ) ? (float) $clean_price : (int) $clean_price;
+				}
+			}
+
+			if ( $numeric_price === null || (float) $numeric_price <= 0 ) {
 				continue;
 			}
-			$clean_price = str_replace( array( ',', ' ' ), '', trim( (string) $row[ $subfield ] ) );
-			if ( ! is_numeric( $clean_price ) || (float) $clean_price <= 0 ) {
-				continue;
-			}
-			$numeric_price = str_contains( $clean_price, '.' ) ? (float) $clean_price : (int) $clean_price;
-			$specs[]       = array(
+
+			$specs[] = array(
 				'@type'         => 'PriceSpecification',
 				'minPrice'      => $numeric_price,
 				'priceCurrency' => $currency,

@@ -648,6 +648,9 @@ function frl_shortcode_repeater( $atts ) {
 			'subfield' => '',
 			'default'  => '',
 			'format'   => '',
+			'from'     => '',
+			'to'       => '',
+			'round'    => '',
 		),
 		$atts,
 		'frl_repeater'
@@ -658,22 +661,34 @@ function frl_shortcode_repeater( $atts ) {
 	$subfield = sanitize_key( $a['subfield'] );
 	$default  = (string) $a['default'];
 	$format   = sanitize_key( $a['format'] );
+	$from     = strtoupper( trim( (string) $a['from'] ) );
+	$to       = strtoupper( trim( (string) $a['to'] ) );
+	$round    = $a['round'] !== '' ? (int) $a['round'] : null;
 
 	if ( empty( $field ) || $index < 0 || empty( $subfield ) ) {
 		return '';
 	}
 
-	$cache_key = frl_generate_cache_key( 'repeater', (string) $post->ID, $field, (string) $index, $subfield, $format, 'd' . md5( $default ), 'v' . frl_get_post_cache_version( $post->ID ) );
+	$fx_suffix = '';
+	if ( $from !== '' && $to !== '' && function_exists( 'frl_currency_get_rate_hash' ) ) {
+		$fx_suffix = 'fx_' . $from . '_' . $to . '_' . ( $round !== null ? (string) $round : 'def' ) . '_' . frl_currency_get_rate_hash();
+	}
+
+	$cache_key = frl_generate_cache_key( 'repeater', (string) $post->ID, $field, (string) $index, $subfield, $format, $fx_suffix, 'd' . md5( $default ), 'v' . frl_get_post_cache_version( $post->ID ) );
 	return frl_cache_remember(
 		'shortcodes',
 		$cache_key,
-		function () use ( $post, $field, $index, $subfield, $default, $format ) {
+		function () use ( $post, $field, $index, $subfield, $default, $format, $from, $to, $round ) {
 			$value = frl_get_repeater_field( $post->ID, $field, $index, $subfield );
 			if ( $value === null || $value === '' ) {
 				return $default;
 			}
 			if ( is_array( $value ) ) {
 				return frl_format_repeater_list( $value, $format !== '' ? $format : 'comma' );
+			}
+			if ( $from !== '' && $to !== '' && function_exists( 'frl_convert_currency' ) ) {
+				$converted = frl_convert_currency( $value, $from, $to, $round );
+				return $converted !== null ? (string) $converted : $default;
 			}
 			return $value;
 		}

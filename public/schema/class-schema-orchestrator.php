@@ -45,6 +45,13 @@ class Frl_Schema_Orchestrator {
 	private ?array $person_map = null;
 
 	/**
+	 * Cached toggle + data state hash for this orchestrator instance.
+	 *
+	 * @var string|null
+	 */
+	private ?string $toggle_hash = null;
+
+	/**
 	 * Initialize the orchestrator and register the wp_head hook.
 	 */
 	public static function init(): void {
@@ -347,10 +354,8 @@ class Frl_Schema_Orchestrator {
 	 * @return string Hash of current toggle + data states.
 	 */
 	private function get_toggle_hash(): string {
-		static $hash = null;
-
-		if ( $hash !== null ) {
-			return $hash;
+		if ( $this->toggle_hash !== null ) {
+			return $this->toggle_hash;
 		}
 
 		// Discover toggle keys from definition files
@@ -387,12 +392,16 @@ class Frl_Schema_Orchestrator {
 
 		// Include environment schema mappings so postdata cache auto-invalidates on config changes.
 		if ( function_exists( 'frl_schema_get_env_config' ) ) {
-			$values['_env_service_offers'] = (string) wp_json_encode( frl_schema_get_env_config( 'service_offers' ) );
+			$service_offers_cfg            = frl_schema_get_env_config( 'service_offers' );
+			$values['_env_service_offers'] = (string) wp_json_encode( $service_offers_cfg );
 			$values['_env_howto']          = (string) wp_json_encode( frl_schema_get_env_config( 'howto' ) );
+			if ( ! empty( $service_offers_cfg ) && function_exists( 'frl_currency_get_rate_hash' ) ) {
+				$values['_currency_rates'] = frl_currency_get_rate_hash();
+			}
 		}
 
-		$hash = md5( implode( ',', $values ) );
-		return $hash;
+		$this->toggle_hash = md5( implode( ',', $values ) );
+		return $this->toggle_hash;
 	}
 
 	/**

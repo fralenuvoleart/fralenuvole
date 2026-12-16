@@ -70,6 +70,14 @@ const FRL_ENV_DEFAULT = array(
 		'service_offers' => array(),
 		'howto'          => array(),
 	),
+	'currency'       => array(
+		'source'   => 'fixed',
+		'fallback' => array(
+			'EUR' => 3.0,
+			'USD' => 2.75,
+		),
+		'round'    => 5,
+	),
 );
 
 /** Production Diffs from FRL_ENV_DEFAULT */

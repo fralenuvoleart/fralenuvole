@@ -48,8 +48,13 @@ const FRL_ENV_PBS_TEMPLATE = array(
 			'name_fallback' => 'option-title',
 			'description'   => 'option-description',
 			'prices'        => array(
-				'GEL' => 'price',
 				'EUR' => 'price-eur',
+				'GEL' => array(
+					'from'     => 'EUR',
+					'subfield' => 'price-eur',
+					'round'    => 5,
+					'fallback' => 'price',
+				),
 			),
 		),
 		'howto'          => array(
@@ -61,6 +66,9 @@ const FRL_ENV_PBS_TEMPLATE = array(
 			'step_name'     => 'title',
 			'step_text'     => 'answer',
 		),
+	),
+	'currency'       => array(
+		'source' => 'nbg',
 	),
 );
 

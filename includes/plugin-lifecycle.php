@@ -370,6 +370,7 @@ function frl_deactivate_plugin(): void {
 	delete_option( 'rewrite_rules' );
 	wp_clear_scheduled_hook( 'frl_flush_pending_rewrite_rules' );
 	wp_clear_scheduled_hook( 'frl_flush_rewrite_rules' );
+	wp_clear_scheduled_hook( 'frl_refresh_currency_rates' );
 }
 
 /**
@@ -400,6 +401,7 @@ function frl_uninstall_plugin(): void {
 	delete_option( 'rewrite_rules' );
 	wp_clear_scheduled_hook( 'frl_flush_pending_rewrite_rules' );
 	wp_clear_scheduled_hook( 'frl_flush_rewrite_rules' );
+	wp_clear_scheduled_hook( 'frl_refresh_currency_rates' );
 }
 
 /**

@@ -313,11 +313,11 @@ frl_test_same( 2, count( $catalog['itemListElement'] ), 'Unpriced draft row skip
 $offer0 = $catalog['itemListElement'][0];
 frl_test_same( 'IE + Bank Account (Remotely)', $offer0['name'], 'Primary tab-title used for offer 0' );
 frl_test_same( 'Remote registration via POA.', $offer0['description'], 'HTML stripped from offer description' );
-frl_test_same( 2, count( $offer0['priceSpecification'] ), 'Offer 0 has both GEL and EUR PriceSpecifications' );
-frl_test_same( 750, $offer0['priceSpecification'][0]['minPrice'], 'Offer 0 GEL minPrice is numeric int' );
-frl_test_same( 'GEL', $offer0['priceSpecification'][0]['priceCurrency'], 'Offer 0 GEL currency' );
-frl_test_same( 250.5, $offer0['priceSpecification'][1]['minPrice'], 'Offer 0 EUR minPrice is numeric float' );
-frl_test_same( 'EUR', $offer0['priceSpecification'][1]['priceCurrency'], 'Offer 0 EUR currency' );
+frl_test_same( 2, count( $offer0['priceSpecification'] ), 'Offer 0 has both EUR and GEL PriceSpecifications' );
+frl_test_same( 250.5, $offer0['priceSpecification'][0]['minPrice'], 'Offer 0 EUR minPrice is numeric float' );
+frl_test_same( 'EUR', $offer0['priceSpecification'][0]['priceCurrency'], 'Offer 0 EUR currency' );
+frl_test_same( 750, $offer0['priceSpecification'][1]['minPrice'], 'Offer 0 GEL minPrice is numeric int' );
+frl_test_same( 'GEL', $offer0['priceSpecification'][1]['priceCurrency'], 'Offer 0 GEL currency' );
 
 $offer1 = $catalog['itemListElement'][1];
 frl_test_same( 'IE In-person Registration', $offer1['name'], 'Fallback option-title used when tab-title is blank' );
