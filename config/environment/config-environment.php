@@ -41,6 +41,27 @@ const FRL_ENV_PBS_TEMPLATE = array(
 		'schema_founder_url'  => 'https://pbservices.ge/about/rati-abashmadze/',
 		'schema_org_sameas'   => "https://www.facebook.com/PBservices.georgia\nhttps://www.instagram.com/pbservices.ge\nhttps://www.linkedin.com/company/pbservices/",
 	),
+	'schema'         => array(
+		'service_offers' => array(
+			'repeater'      => 'service-prices_price-options',
+			'name'          => 'tab-title',
+			'name_fallback' => 'option-title',
+			'description'   => 'option-description',
+			'prices'        => array(
+				'GEL' => 'price',
+				'EUR' => 'price-eur',
+			),
+		),
+		'howto'          => array(
+			'name'          => 'service-howtos_title',
+			'description'   => 'service-howtos_description',
+			'totalTime'     => 'service-howtos_time',
+			'estimatedCost' => 'service-howtos_cost',
+			'repeater'      => 'service-howtos_howto',
+			'step_name'     => 'title',
+			'step_text'     => 'answer',
+		),
+	),
 );
 
 const FRL_ENV_PBS_PRODUCTION = array(

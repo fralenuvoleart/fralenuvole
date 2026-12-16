@@ -35,7 +35,6 @@ return array(
 		'@source' => 'featured_image',
 	),
 	'hasOfferCatalog' => array(
-		'@type' => 'OfferCatalog',
-		'name'  => '{{post_title}}',
+		'@source' => 'service_offer_catalog',
 	),
 );

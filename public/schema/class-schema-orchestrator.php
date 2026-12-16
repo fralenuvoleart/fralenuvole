@@ -385,6 +385,12 @@ class Frl_Schema_Orchestrator {
 			$values[ $key ] = frl_get_option( $key ) ?: '';
 		}
 
+		// Include environment schema mappings so postdata cache auto-invalidates on config changes.
+		if ( function_exists( 'frl_schema_get_env_config' ) ) {
+			$values['_env_service_offers'] = (string) wp_json_encode( frl_schema_get_env_config( 'service_offers' ) );
+			$values['_env_howto']          = (string) wp_json_encode( frl_schema_get_env_config( 'howto' ) );
+		}
+
 		$hash = md5( implode( ',', $values ) );
 		return $hash;
 	}

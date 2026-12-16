@@ -301,22 +301,135 @@ function frl_schema_get_svg_dimensions( int $attachment_id ): ?array {
 }
 
 /**
- * Read repeater rows from a post using ACF or ACPT.
+ * Get environment-level schema config for a section (e.g. 'service_offers', 'howto').
  *
- * Each row is returned as an associative array built from $field_map.
- * $field_map maps output keys → source field names.
+ * Reads from the active domain config's 'schema' key and applies
+ * `frl_schema_{$section}_config` so themes or tests can override it.
+ *
+ * @param string $section Schema config section key.
+ * @return array Associative config array (empty if unconfigured).
+ */
+function frl_schema_get_env_config( string $section ): array {
+	$config = array();
+
+	if ( class_exists( 'Frl_Environment_Config' ) ) {
+		$domain_config = Frl_Environment_Config::get_domain_config();
+		if ( is_array( $domain_config ) && isset( $domain_config['schema'][ $section ] ) && is_array( $domain_config['schema'][ $section ] ) ) {
+			$config = $domain_config['schema'][ $section ];
+		}
+	}
+
+	/**
+	 * Filter the environment schema config for a section.
+	 *
+	 * @param array  $config  Section config from environment definition.
+	 * @param string $section Section key.
+	 */
+	$filtered = apply_filters( "frl_schema_{$section}_config", $config, $section );
+	return is_array( $filtered ) ? $filtered : array();
+}
+
+/**
+ * Extract repeater rows from a post, auto-detecting ACPT and ACF/SCF formats.
+ *
+ * Supports ACPT columnar envelopes ({col: [{original_name, value}, ...]}),
+ * plain columnar arrays ({col: [v0, v1]}), row-indexed arrays ([{col: v}]),
+ * and ACF/SCF via get_field() or have_rows(). When $field_map is non-empty,
+ * keys are remapped from source subfield names to output schema keys.
  *
  * @param int    $post_id   Post ID.
  * @param string $repeater  Repeater field name.
- * @param string $source    'acf' or 'acpt'.
- * @param array  $field_map Output key → source field name (e.g. ['name' => 'title', 'text' => 'answer']).
+ * @param string $source    Deprecated; retained for signature compatibility.
+ * @param array  $field_map Output key → source field name (empty returns raw rows).
  * @return array List of associative arrays (one per row).
  */
-function frl_schema_get_repeater_rows( int $post_id, string $repeater, string $source, array $field_map ): array {
-	if ( $source === 'acpt' ) {
-		return frl_schema_get_repeater_rows_acpt( $post_id, $repeater, $field_map );
+function frl_schema_get_repeater_rows( int $post_id, string $repeater, string $source = '', array $field_map = array() ): array {
+	unset( $source );
+
+	if ( $post_id <= 0 || $repeater === '' ) {
+		return array();
 	}
-	return frl_schema_get_repeater_rows_acf( $post_id, $repeater, $field_map );
+
+	$raw_rows = null;
+
+	if ( function_exists( 'frl_get_repeater_field' ) ) {
+		$raw_rows = frl_get_repeater_field( $post_id, $repeater );
+	}
+
+	if ( ! is_array( $raw_rows ) || empty( $raw_rows ) ) {
+		$meta = function_exists( 'frl_get_post_meta' ) ? frl_get_post_meta( $post_id, $repeater, true ) : get_post_meta( $post_id, $repeater, true );
+
+		if ( ! is_array( $meta ) && function_exists( 'get_field' ) ) {
+			$meta = get_field( $repeater, $post_id, false );
+		}
+
+		if ( is_array( $meta ) && ! empty( $meta ) ) {
+			$raw_rows = $meta;
+		} elseif ( ! empty( $field_map ) ) {
+			return frl_schema_get_repeater_rows_acf( $post_id, $repeater, $field_map );
+		}
+	}
+
+	if ( ! is_array( $raw_rows ) || empty( $raw_rows ) ) {
+		return array();
+	}
+
+	// Transpose columnar arrays (ACPT envelopes or plain {col => [v0, v1]}) regardless of source.
+	if ( ! array_is_list( $raw_rows ) ) {
+		$max = 0;
+		foreach ( $raw_rows as $col ) {
+			if ( is_array( $col ) ) {
+				$max = max( $max, count( $col ) );
+			}
+		}
+		$transposed = array();
+		for ( $i = 0; $i < $max; $i++ ) {
+			$row = array();
+			foreach ( $raw_rows as $col_name => $col ) {
+				if ( ! is_array( $col ) || ! array_key_exists( $i, $col ) ) {
+					continue;
+				}
+				$cell = $col[ $i ];
+				$val  = ( is_array( $cell ) && array_key_exists( 'original_name', $cell ) )
+					? ( $cell['value'] ?? null )
+					: $cell;
+				if ( is_scalar( $val ) && (string) $val !== '' ) {
+					$row[ $col_name ] = (string) $val;
+				}
+			}
+			if ( ! empty( $row ) ) {
+				$transposed[] = $row;
+			}
+		}
+		$raw_rows = $transposed;
+	}
+
+	if ( empty( $raw_rows ) ) {
+		return array();
+	}
+
+	if ( empty( $field_map ) ) {
+		return array_values( array_filter( $raw_rows, 'is_array' ) );
+	}
+
+	$rows = array();
+	foreach ( $raw_rows as $raw_row ) {
+		if ( ! is_array( $raw_row ) ) {
+			continue;
+		}
+		$row = array();
+		foreach ( $field_map as $out_key => $field_name ) {
+			$val = $raw_row[ $field_name ] ?? null;
+			if ( is_scalar( $val ) && (string) $val !== '' ) {
+				$row[ $out_key ] = (string) $val;
+			}
+		}
+		if ( ! empty( $row ) ) {
+			$rows[] = $row;
+		}
+	}
+
+	return $rows;
 }
 
 /**
@@ -341,50 +454,6 @@ function frl_schema_get_repeater_rows_acf( int $post_id, string $repeater, array
 			$val = function_exists( 'get_sub_field' ) ? get_sub_field( $field_name ) : null;
 			if ( $val !== null && $val !== false && $val !== '' ) {
 				$row[ $out_key ] = is_string( $val ) ? $val : '';
-			}
-		}
-		if ( ! empty( $row ) ) {
-			$rows[] = $row;
-		}
-	}
-
-	return $rows;
-}
-
-/**
- * Read repeater rows via ACPT (columnar serialized array).
- *
- * @param int    $post_id   Post ID.
- * @param string $repeater  Repeater field name.
- * @param array  $field_map Output key → source column name.
- * @return array List of associative arrays.
- */
-function frl_schema_get_repeater_rows_acpt( int $post_id, string $repeater, array $field_map ): array {
-	$data = frl_get_post_meta( $post_id, $repeater, true );
-	if ( ! is_array( $data ) ) {
-		return array();
-	}
-
-	// Determine row count from the first key
-	$first_key = array_key_first( $field_map );
-	if ( $first_key === null ) {
-		return array();
-	}
-
-	$first_column = $data[ $field_map[ $first_key ] ] ?? array();
-	if ( ! is_array( $first_column ) ) {
-		return array();
-	}
-
-	$count = count( $first_column );
-	$rows  = array();
-
-	for ( $i = 0; $i < $count; $i++ ) {
-		$row = array();
-		foreach ( $field_map as $out_key => $col_name ) {
-			$val = $data[ $col_name ][ $i ] ?? null;
-			if ( $val !== null && $val !== '' ) {
-				$row[ $out_key ] = (string) $val;
 			}
 		}
 		if ( ! empty( $row ) ) {

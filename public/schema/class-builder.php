@@ -338,5 +338,105 @@ function frl_schema_generator_build_sourced( int $post_id, array $def, array $pl
 		return $image;
 	}
 
+	if ( $source === 'service_offer_catalog' ) {
+		return frl_schema_generator_build_service_offer_catalog( $post_id );
+	}
+
 	return null;
+}
+
+/**
+ * Build an OfferCatalog from the active environment's service_offers config.
+ *
+ * Returns null when unconfigured or when the post has no valid priced rows,
+ * preventing empty OfferCatalog stubs on unpriced service pages.
+ *
+ * @param int $post_id Post ID.
+ * @return array|null OfferCatalog schema array, or null.
+ */
+function frl_schema_generator_build_service_offer_catalog( int $post_id ): ?array {
+	if ( $post_id <= 0 || ! function_exists( 'frl_schema_get_env_config' ) ) {
+		return null;
+	}
+
+	$config = frl_schema_get_env_config( 'service_offers' );
+	if ( empty( $config['repeater'] ) || ! is_string( $config['repeater'] ) || empty( $config['prices'] ) || ! is_array( $config['prices'] ) ) {
+		return null;
+	}
+
+	$rows = frl_schema_get_repeater_rows( $post_id, $config['repeater'] );
+	if ( empty( $rows ) ) {
+		return null;
+	}
+
+	$name_key     = isset( $config['name'] ) && is_string( $config['name'] ) ? $config['name'] : '';
+	$fallback_key = isset( $config['name_fallback'] ) && is_string( $config['name_fallback'] ) ? $config['name_fallback'] : '';
+	$desc_key     = isset( $config['description'] ) && is_string( $config['description'] ) ? $config['description'] : '';
+	$offers       = array();
+
+	foreach ( $rows as $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+
+		$name = '';
+		if ( $name_key !== '' && isset( $row[ $name_key ] ) && is_scalar( $row[ $name_key ] ) ) {
+			$name = trim( wp_strip_all_tags( (string) $row[ $name_key ] ) );
+		}
+		if ( $name === '' && $fallback_key !== '' && isset( $row[ $fallback_key ] ) && is_scalar( $row[ $fallback_key ] ) ) {
+			$name = trim( wp_strip_all_tags( (string) $row[ $fallback_key ] ) );
+		}
+		if ( $name === '' ) {
+			continue;
+		}
+
+		$specs = array();
+		foreach ( $config['prices'] as $currency => $subfield ) {
+			if ( ! is_string( $currency ) || $currency === '' || ! is_string( $subfield ) || $subfield === '' ) {
+				continue;
+			}
+			if ( ! isset( $row[ $subfield ] ) || ! is_scalar( $row[ $subfield ] ) ) {
+				continue;
+			}
+			$clean_price = str_replace( array( ',', ' ' ), '', trim( (string) $row[ $subfield ] ) );
+			if ( ! is_numeric( $clean_price ) || (float) $clean_price <= 0 ) {
+				continue;
+			}
+			$numeric_price = str_contains( $clean_price, '.' ) ? (float) $clean_price : (int) $clean_price;
+			$specs[]       = array(
+				'@type'         => 'PriceSpecification',
+				'minPrice'      => $numeric_price,
+				'priceCurrency' => $currency,
+			);
+		}
+
+		if ( empty( $specs ) ) {
+			continue;
+		}
+
+		$offer = array(
+			'@type'              => 'Offer',
+			'name'               => $name,
+			'priceSpecification' => count( $specs ) === 1 ? $specs[0] : $specs,
+		);
+
+		if ( $desc_key !== '' && isset( $row[ $desc_key ] ) && is_scalar( $row[ $desc_key ] ) ) {
+			$desc = trim( wp_strip_all_tags( (string) $row[ $desc_key ] ) );
+			if ( $desc !== '' ) {
+				$offer['description'] = $desc;
+			}
+		}
+
+		$offers[] = $offer;
+	}
+
+	if ( empty( $offers ) ) {
+		return null;
+	}
+
+	return array(
+		'@type'           => 'OfferCatalog',
+		'name'            => get_the_title( $post_id ),
+		'itemListElement' => $offers,
+	);
 }

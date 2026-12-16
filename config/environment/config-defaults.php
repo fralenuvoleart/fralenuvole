@@ -66,6 +66,10 @@ const FRL_ENV_DEFAULT = array(
 		'cta_use_cron'            => false,
 		'thirdparty_cache_warmer' => false,
 	),
+	'schema'         => array(
+		'service_offers' => array(),
+		'howto'          => array(),
+	),
 );
 
 /** Production Diffs from FRL_ENV_DEFAULT */
