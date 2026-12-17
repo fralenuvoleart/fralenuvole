@@ -28,6 +28,8 @@ add_filter( 'render_block', 'frl_greenshift_preserve_colliding_head_css', 11, 2 
 
 add_filter( 'wp_kses_allowed_html', 'frl_greenshift_allow_svg_in_kses', 10, 2 );
 
+add_action( 'pre_get_posts', 'frl_greenshift_scope_rest_filter_language', 10, 1 );
+
 add_filter( 'wp_rest_cache/display_clear_cache_button', '__return_false', 10, 1 );
 
 add_filter( 'autoptimize_filter_css_fixurl_newurl', 'frl_thirdparty_autoptimize_absolute_css_urls', 10, 1 );
@@ -432,6 +434,56 @@ function frl_greenshift_allow_svg_in_kses( $tags, $context ) {
 	}
 
 	return $tags;
+}
+
+/**
+ * Scope Greenshift REST filter queries to the visitor's active language when a multilingual plugin is active.
+ * Falls back silently (no-op) on single-language sites.
+ *
+ * @param WP_Query $query Query instance being prepared.
+ * @return void
+ */
+function frl_greenshift_scope_rest_filter_language( $query ) {
+	if ( ! ( $query instanceof WP_Query ) || ! defined( 'REST_REQUEST' ) || ! REST_REQUEST ) {
+		return;
+	}
+
+	$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '';
+	if ( false === strpos( $request_uri, '/greenshift/v1/get-gs-posts' ) ) {
+		return;
+	}
+
+	if ( ! function_exists( 'frl_is_multilingual_plugin_active' ) || ! frl_is_multilingual_plugin_active() ) {
+		return;
+	}
+
+	if ( ! empty( $query->get( 'lang' ) ) ) {
+		return;
+	}
+
+	$lang = '';
+	if (
+		! empty( $_SERVER['HTTP_REFERER'] )
+		&& function_exists( 'PLL' )
+		&& isset( PLL()->links_model )
+		&& method_exists( PLL()->links_model, 'get_language_from_url' )
+	) {
+		$referer = function_exists( 'wp_unslash' ) ? wp_unslash( $_SERVER['HTTP_REFERER'] ) : $_SERVER['HTTP_REFERER'];
+		$lang    = (string) PLL()->links_model->get_language_from_url( (string) $referer );
+	}
+
+	if ( '' === $lang && function_exists( 'pll_current_language' ) ) {
+		$current = pll_current_language( 'slug' );
+		$lang    = is_string( $current ) ? $current : '';
+	}
+
+	if ( '' === $lang && function_exists( 'frl_get_default_language' ) ) {
+		$lang = frl_get_default_language();
+	}
+
+	if ( '' !== $lang ) {
+		$query->set( 'lang', $lang );
+	}
 }
 
 /**
