@@ -117,7 +117,7 @@ $GLOBALS['frl_test_meta'][101]   = array(
 			array(
 				'original_name' => 'tab-title',
 				'type'          => 'Text',
-				'value'         => '',
+				'value'         => 'IE In-person (Tab)',
 			),
 			array(
 				'original_name' => 'tab-title',
@@ -134,7 +134,7 @@ $GLOBALS['frl_test_meta'][101]   = array(
 			array(
 				'original_name' => 'option-title',
 				'type'          => 'Text',
-				'value'         => 'IE In-person Registration',
+				'value'         => '',
 			),
 			array(
 				'original_name' => 'option-title',
@@ -311,7 +311,7 @@ frl_test_same( 'Individual Entrepreneur Registration', $catalog['name'], 'OfferC
 frl_test_same( 2, count( $catalog['itemListElement'] ), 'Unpriced draft row skipped, 2 valid offers emitted' );
 
 $offer0 = $catalog['itemListElement'][0];
-frl_test_same( 'IE + Bank Account (Remotely)', $offer0['name'], 'Primary tab-title used for offer 0' );
+frl_test_same( 'Individual Entrepreneur + Bank account Registration', $offer0['name'], 'Primary option-title used for offer 0' );
 frl_test_same( 'Remote registration via POA.', $offer0['description'], 'HTML stripped from offer description' );
 frl_test_same( 2, count( $offer0['priceSpecification'] ), 'Offer 0 has both EUR and GEL PriceSpecifications' );
 frl_test_same( 250.5, $offer0['priceSpecification'][0]['minPrice'], 'Offer 0 EUR minPrice is numeric float' );
@@ -320,7 +320,7 @@ frl_test_same( 750, $offer0['priceSpecification'][1]['minPrice'], 'Offer 0 GEL m
 frl_test_same( 'GEL', $offer0['priceSpecification'][1]['priceCurrency'], 'Offer 0 GEL currency' );
 
 $offer1 = $catalog['itemListElement'][1];
-frl_test_same( 'IE In-person Registration', $offer1['name'], 'Fallback option-title used when tab-title is blank' );
+frl_test_same( 'IE In-person (Tab)', $offer1['name'], 'Fallback tab-title used when option-title is blank' );
 frl_test_same( 'PriceSpecification', $offer1['priceSpecification']['@type'], 'Single currency emits single PriceSpecification object' );
 frl_test_same( 230, $offer1['priceSpecification']['minPrice'], 'Offer 1 GEL minPrice is numeric int' );
 frl_test_same( true, ! isset( $offer1['description'] ), 'Empty description omitted from offer 1' );

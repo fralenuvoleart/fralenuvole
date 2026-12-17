@@ -1055,7 +1055,7 @@ const FRL_DEFAULT_FIELDS = array(
 				'label'             => 'Suppress error patterns',
 				'description'       => 'Suppress specific error types and patterns. One pattern per line. Format: string1(|string2|string3)',
 				'type'              => 'textlist',
-				'default'           => '_load_textdomain_just_in_time',
+				'default'           => '',
 				'sanitize_callback' => 'sanitize_textarea_field',
 			),
 			'section_title_debugger'        => array(
