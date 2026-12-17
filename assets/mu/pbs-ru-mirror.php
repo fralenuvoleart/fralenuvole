@@ -19,6 +19,9 @@ if ( ! defined( 'PBS_RU_MIRROR_ORIGIN_HOST' ) ) {
 if ( ! defined( 'PBS_RU_MIRROR_HOST' ) ) {
 	define( 'PBS_RU_MIRROR_HOST', 'cdn-ru.pbservices.ge' );
 }
+if ( ! defined( 'PBS_RU_MIRROR_API_HOST' ) ) {
+	define( 'PBS_RU_MIRROR_API_HOST', 'd5dr1phc60ald01dbddo.tmjd4m4j.apigw.yandexcloud.net' );
+}
 if ( ! defined( 'PBS_RU_MIRROR_TEST_MODE' ) ) {
 	define( 'PBS_RU_MIRROR_TEST_MODE', true );
 }
@@ -46,6 +49,36 @@ if ( ! pbs_ru_mirror_is_active() ) {
 if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 	define( 'DONOTCACHEPAGE', true );
 }
+
+/**
+ * Restore the real visitor IP from the authenticated mirror proxy header.
+ * Rejects malformed, private, and reserved IPs.
+ */
+function pbs_ru_mirror_apply_client_ip(): void {
+	$raw = $_SERVER['HTTP_X_RU_CLIENT_IP'] ?? '';
+	if ( ! is_string( $raw ) || '' === $raw ) {
+		return;
+	}
+
+	// If comma-separated, take the leftmost client IP.
+	$parts     = explode( ',', $raw );
+	$candidate = trim( $parts[0] );
+
+	$valid_ip = filter_var(
+		$candidate,
+		FILTER_VALIDATE_IP,
+		FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+	);
+
+	if ( false === $valid_ip ) {
+		return;
+	}
+
+	$_SERVER['REMOTE_ADDR']           = $valid_ip;
+	$_SERVER['HTTP_CF_CONNECTING_IP'] = $valid_ip;
+}
+
+pbs_ru_mirror_apply_client_ip();
 
 /**
  * Rewrite a single URL from the origin host to the mirror host.
@@ -91,14 +124,29 @@ function pbs_ru_mirror_rewrite_html( string $html ): string {
 
 	$origin = preg_quote( PBS_RU_MIRROR_ORIGIN_HOST, '#' );
 
-	// Plain URLs: https://pbservices.ge/... or http://pbservices.ge/...
+	// 1. Route REST API and admin-ajax endpoints to the POST-capable Yandex API Gateway.
+	if ( '' !== PBS_RU_MIRROR_API_HOST ) {
+		$html = (string) preg_replace(
+			'#https?://' . $origin . '(?=/wp-json(?:/|\?|"|\'|\s|$)|/wp-admin/admin-ajax\.php(?:\?|"|\'|\s|$))#i',
+			'https://' . PBS_RU_MIRROR_API_HOST,
+			$html
+		);
+
+		$html = (string) preg_replace(
+			'#https?:\\\\/\\\\/' . $origin . '(?=\\\\/wp-json(?:\\\\/|\?|"|\'|\s|$)|\\\\/wp-admin\\\\/admin-ajax\.php(?:\?|"|\'|\s|$))#i',
+			'https:\\/\\/' . PBS_RU_MIRROR_API_HOST,
+			$html
+		);
+	}
+
+	// 2. Plain URLs: https://pbservices.ge/... or http://pbservices.ge/...
 	$html = (string) preg_replace(
 		'#https?://' . $origin . '(?=$|[/?"\'\s\#<>,)])#i',
 		'https://' . PBS_RU_MIRROR_HOST,
 		$html
 	);
 
-	// JSON-escaped URLs inside inline scripts: https:\/\/pbservices.ge\/...
+	// 3. JSON-escaped URLs inside inline scripts: https:\/\/pbservices.ge\/...
 	$html = (string) preg_replace(
 		'#https?:\\\\/\\\\/' . $origin . '(?=$|[\\\\/?"\'\s\#<>,)])#i',
 		'https:\\/\\/' . PBS_RU_MIRROR_HOST,
