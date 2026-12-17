@@ -661,7 +661,14 @@ function get_term( $term_id, $taxonomy ) {
  * @return array
  */
 function get_ancestors( $term_id, $taxonomy, $type = '' ) {
-	return array();
+	$ancestors = array();
+	$current   = $GLOBALS['frl_test']['terms_by_id'][ (int) $term_id ] ?? null;
+	while ( is_object( $current ) && ! empty( $current->parent ) ) {
+		$parent_id   = (int) $current->parent;
+		$ancestors[] = $parent_id;
+		$current     = $GLOBALS['frl_test']['terms_by_id'][ $parent_id ] ?? null;
+	}
+	return $ancestors;
 }
 
 /**
@@ -687,6 +694,9 @@ function get_posts( $args = array() ) {
 		foreach ( $post_types as $post_type ) {
 			$post = $GLOBALS['frl_test']['by_name'][ $post_type . '|' . $args['name'] ] ?? null;
 			if ( null !== $post ) {
+				if ( 'ids' === ( $args['fields'] ?? '' ) && is_object( $post ) && isset( $post->ID ) ) {
+					return array( (int) $post->ID );
+				}
 				return array( $post );
 			}
 		}

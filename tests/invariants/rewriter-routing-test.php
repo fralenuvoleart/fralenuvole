@@ -379,4 +379,71 @@ $resolved_tag                              = $multi_tax->resolve_request( '/news
 frl_test_same( 'my-tag', $resolved_tag['tag'] ?? null, 'S2-3: multi-taxonomy resolves second taxonomy term under translated post base' );
 frl_test_same( 'en', $resolved_tag['lang'] ?? null, 'S2-3: multi-taxonomy preserves resolved language' );
 
+// ---------------------------------------------------------------------------
+// 10. Taxonomy post fallback must never hijack non-category prefixes.
+// ---------------------------------------------------------------------------
+frl_test_seed_live_config( $frl_config );
+$state = &frl_test_state();
+
+$ru_blog_slug = 'registracziya-ip-v-gruzii';
+$en_blog_slug = 'investment-residence-permit-georgia';
+
+$state['by_name'][ 'post|' . $ru_blog_slug ] = frl_test_post( 601, 'post', $ru_blog_slug );
+$state['by_name'][ 'post|' . $en_blog_slug ] = frl_test_post( 602, 'post', $en_blog_slug );
+
+$tax_guard = new Frl_Taxonomy_Base_Removal_Feature();
+$tax_guard->load_configuration();
+
+$parent_cat = frl_test_term( 610, 'taxes', 'Taxes', 0 );
+$child_cat  = frl_test_term( 611, 'small-business', 'Small Business', 610 );
+
+$state['terms_by_slug']['category|taxes']          = $parent_cat;
+$state['terms_by_slug']['category|small-business'] = $child_cat;
+$state['terms_by_id'][610]                         = $parent_cat;
+$state['terms_by_id'][611]                         = $child_cat;
+
+// Under /blog/%postname%/ (no %category% token), neither bogus nor real category prefixes rescue a blog post.
+frl_test_same(
+	array(),
+	$tax_guard->resolve_request( '/ru/uslugi/' . $ru_blog_slug . '/' ),
+	'non-category permalink structure never serves a RU blog post under /ru/uslugi/'
+);
+frl_test_same(
+	array(),
+	$tax_guard->resolve_request( '/services/' . $en_blog_slug . '/' ),
+	'non-category permalink structure never serves an EN blog post under /services/'
+);
+frl_test_same(
+	array(),
+	$tax_guard->resolve_request( '/ru/random-prefix/' . $ru_blog_slug . '/' ),
+	'non-category permalink structure never serves a blog post under an arbitrary prefix'
+);
+frl_test_same(
+	array(),
+	$tax_guard->resolve_request( '/taxes/' . $en_blog_slug . '/' ),
+	'non-category permalink structure does not rescue a blog post even under a real category prefix'
+);
+
+// Under /%category%/%postname%/, only real category prefixes may rescue a blog post.
+frl_test_set_option( 'permalink_structure', '/%category%/%postname%/' );
+$state['cache'] = array();
+
+$rescued_flat = $tax_guard->resolve_request( '/taxes/' . $en_blog_slug . '/' );
+frl_test_same( 'post', $rescued_flat['post_type'] ?? null, '/%category%/%postname%/ rescues a post under a real category' );
+frl_test_same( $en_blog_slug, $rescued_flat['name'] ?? null, '/%category%/%postname%/ preserves the post slug' );
+
+$rescued_nested = $tax_guard->resolve_request( '/taxes/small-business/' . $en_blog_slug . '/' );
+frl_test_same( 'post', $rescued_nested['post_type'] ?? null, '/%category%/%postname%/ rescues a post under a real hierarchical category' );
+
+frl_test_same(
+	array(),
+	$tax_guard->resolve_request( '/uslugi/' . $ru_blog_slug . '/' ),
+	'/%category%/%postname%/ rejects a non-category prefix even when the post slug exists'
+);
+frl_test_same(
+	array(),
+	$tax_guard->resolve_request( '/ru/uslugi/' . $ru_blog_slug . '/' ),
+	'/%category%/%postname%/ rejects a translated CPT prefix with language segment'
+);
+
 frl_test_done();

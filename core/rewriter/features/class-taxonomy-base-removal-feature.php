@@ -431,14 +431,15 @@ class Frl_Taxonomy_Base_Removal_Feature extends Frl_Rewriter_Feature_Base {
 			}
 		}
 
-		// Fallback: when the slug has multiple segments and no matching term
-		// exists, the URL may be a valid post permalink — e.g. under
-		// /%category%/%postname%/ where the catch-all incorrectly intercepted
-		// before WordPress's built-in permalink rules could match.
-		$segments = explode( '/', $slug );
-		if ( count( $segments ) >= 2 ) {
-			$post_name = end( $segments );
-			if ( is_string( $post_name ) && '' !== $post_name ) {
+		// Fallback: under /%category%/%postname%/ permalinks, the catch-all can
+		// intercept a post URL before core rules match. Only rescue when the site
+		// uses %category% permalinks and the leading path is an existing category.
+		$permalink_structure = (string) get_option( 'permalink_structure', '' );
+		$segments            = explode( '/', $slug );
+		if ( count( $segments ) >= 2 && str_contains( $permalink_structure, '%category%' ) ) {
+			$post_name     = end( $segments );
+			$category_path = implode( '/', array_slice( $segments, 0, -1 ) );
+			if ( is_string( $post_name ) && '' !== $post_name && '' !== $category_path && frl_get_term_id_by_slug( $category_path, 'category', $lang ) > 0 ) {
 				$neg_key = ( '' !== $lang ? $lang : 'default' ) . '|' . $post_name;
 				if ( ! frl_slug_negative_get( 'tax_post_fallback', $neg_key, $lang ) ) {
 					$post_cache_key = 'rewriter_tax_post_fb_' . md5( $post_name );
