@@ -98,6 +98,9 @@ const FRL_RUM_COLUMNS = array(
 	'slowest_pending_host',
 	'utm_campaign',
 	'transfer_kb',
+	'init_visibility',
+	'ever_visible',
+	'painted_frame',
 );
 
 // Hard cap per day so a flood cannot fill the disk.
@@ -234,6 +237,14 @@ if ( ! in_array( $frl_rs, array( 'loading', 'interactive', 'complete' ), true ) 
 	$frl_rs = '';
 }
 
+// Initial document visibility/prerender state on started, and whether the view ever became visible or drew a frame.
+$frl_iv = isset( $frl_in['iv'] ) && is_string( $frl_in['iv'] ) ? strtolower( $frl_in['iv'] ) : '';
+if ( ! in_array( $frl_iv, array( 'visible', 'hidden', 'prerender' ), true ) ) {
+	$frl_iv = '';
+}
+$frl_ev = isset( $frl_in['ev'] ) && is_string( $frl_in['ev'] ) && ( '1' === $frl_in['ev'] || '0' === $frl_in['ev'] ) ? $frl_in['ev'] : '';
+$frl_pf = isset( $frl_in['pf'] ) && is_string( $frl_in['pf'] ) && ( '1' === $frl_in['pf'] || '0' === $frl_in['pf'] ) ? $frl_in['pf'] : '';
+
 // Slowest in-flight (or >1s completed) resource hostname only.
 $frl_sph = isset( $frl_in['sph'] ) && is_string( $frl_in['sph'] ) ? trim( substr( strtolower( trim( $frl_in['sph'] ) ), 0, 60 ), '.- ' ) : '';
 if ( '' !== $frl_sph && ! preg_match( '/^[a-z0-9](?:[a-z0-9.\-]*[a-z0-9])?$/', $frl_sph ) ) {
@@ -309,6 +320,9 @@ $frl_line = implode(
 		$frl_sph,
 		trim( frl_rum_free_text( isset( $frl_in['utmc'] ) ? $frl_in['utmc'] : '', 80 ) ),
 		frl_rum_int( $frl_in, 'tkb', true ),
+		$frl_iv,
+		$frl_ev,
+		$frl_pf,
 	)
 ) . "\n";
 

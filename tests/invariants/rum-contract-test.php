@@ -144,9 +144,10 @@ frl_test_same( implode( "\t", $columns ), $lines[0] ?? '', 'header equals FRL_RU
 $fields = isset( $lines[1] ) ? explode( "\t", $lines[1] ) : array();
 frl_test_same( count( $columns ), count( $fields ), 'row has exactly one field per column' );
 frl_test_same( 'submit_blocked', $fields[1] ?? '', 'event lands in the event column' );
-frl_test_same( 46, count( $columns ), 'FRL_RUM_COLUMNS has 46 columns (41 original + 5 appended)' );
+frl_test_same( 49, count( $columns ), 'FRL_RUM_COLUMNS has 49 columns (41 original + 5 + 3 appended)' );
 frl_test_same( 'build', $columns[40] ?? '', 'column 41 (index 40) remains build' );
-frl_test_same( 'transfer_kb', $columns[ count( $columns ) - 1 ], 'last column is transfer_kb' );
+frl_test_same( 'transfer_kb', $columns[45] ?? '', 'column 46 (index 45) remains transfer_kb' );
+frl_test_same( 'painted_frame', $columns[ count( $columns ) - 1 ], 'last column is painted_frame' );
 $field_at = array_search( 'field', $columns, true );
 frl_test_same( 'email', false !== $field_at ? ( $fields[ $field_at ] ?? '' ) : '', 'field value lands in the field column' );
 $ref_at = array_search( 'form_ref', $columns, true );
@@ -304,6 +305,144 @@ frl_test_same( '', $bad_ext_by['ready_state'], 'unlisted ready_state is rejected
 frl_test_same( '', $bad_ext_by['slowest_pending_host'], 'URL with scheme/path in slowest_pending_host is rejected' );
 frl_test_same( 'camp with breaks', $bad_ext_by['utm_campaign'], 'tabs and newlines in utm_campaign cannot break TSV row' );
 frl_test_same( '', $bad_ext_by['transfer_kb'], 'negative transfer_kb is rejected' );
+
+// 9b. Inline JS top-level var declarations must not collide (including comma-chained declarations).
+$js_parts = array();
+$in_echo  = false;
+foreach ( token_get_all( $printer_src ) as $tok ) {
+	if ( is_array( $tok ) && T_ECHO === $tok[0] ) {
+		$in_echo = true;
+	} elseif ( $in_echo && ';' === $tok ) {
+		$in_echo = false;
+	} elseif ( $in_echo && is_array( $tok ) && T_CONSTANT_ENCAPSED_STRING === $tok[0] ) {
+		$js_parts[] = substr( $tok[1], 1, -1 );
+	}
+}
+$js_body  = implode( '', $js_parts );
+$js_depth = 0;
+$js_in_dq = false;
+$js_top   = '';
+$js_len   = strlen( $js_body );
+for ( $i = 0; $i < $js_len; $i++ ) {
+	$ch = $js_body[ $i ];
+	if ( $js_in_dq ) {
+		if ( '\\' === $ch ) {
+			++$i;
+		} elseif ( '"' === $ch ) {
+			$js_in_dq = false;
+		}
+		continue;
+	}
+	if ( '"' === $ch ) {
+		$js_in_dq = true;
+		continue;
+	}
+	if ( '{' === $ch ) {
+		++$js_depth;
+		continue;
+	}
+	if ( '}' === $ch ) {
+		--$js_depth;
+		continue;
+	}
+	if ( 1 === $js_depth ) {
+		$js_top .= $ch;
+	}
+}
+$top_var_names = array();
+if ( preg_match_all( '/\bvar\s+([^;]+)/', $js_top, $var_stmts ) ) {
+	foreach ( $var_stmts[1] as $stmt ) {
+		while ( preg_match( '/\([^()]*\)/', $stmt ) ) {
+			$stmt = preg_replace( '/\([^()]*\)/', '', $stmt );
+		}
+		if ( preg_match_all( '/(?:^|,)\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=(?!=)/', $stmt, $lhs ) ) {
+			foreach ( $lhs[1] as $name ) {
+				$top_var_names[] = $name;
+			}
+		}
+	}
+}
+$dup_top_vars = array_keys( array_filter( array_count_values( $top_var_names ), static fn( $n ) => $n > 1 ) );
+frl_test_same( array(), $dup_top_vars, 'no duplicate top-level var declarations in rum.php inline script' );
+frl_test_ok( in_array( 'pf', $top_var_names, true ) && in_array( 'fr', $top_var_names, true ), 'top-level var scanner sees both pf (form helper) and fr (painted frame)' );
+frl_test_ok( false !== strpos( $printer_src, 's("started",uq+(iv?"&iv="+iv:""))' ), 'started emits init_visibility param iv' );
+frl_test_ok(
+	false !== strpos( $printer_src, 's("finished",' ) && false !== strpos( $printer_src, '+tk()+vf())' )
+	&& false !== strpos( $printer_src, 's("hidden",sd()+vf())' )
+	&& false !== strpos( $printer_src, 's("abandoned",sd()+vf())' ),
+	'finished, hidden, abandoned, and vitals emit visibility/frame params via vf()'
+);
+
+// 10. Appended columns 47-49 (init_visibility, ever_visible, painted_frame).
+$vis_start_logs  = frl_test_rum_request(
+	$tmp,
+	true,
+	array(
+		'e'  => 'started',
+		'v'  => 'pre01',
+		'iv' => 'prerender',
+	)
+);
+$vis_start_files = (array) glob( $vis_start_logs . '/beacon-*.tsv' );
+$vis_start_lines = $vis_start_files ? file( $vis_start_files[0], FILE_IGNORE_NEW_LINES ) : array();
+$vis_start_by    = array_combine( $columns, array_pad( explode( "\t", $vis_start_lines[1] ?? '' ), count( $columns ), '' ) );
+frl_test_same( 'prerender', $vis_start_by['init_visibility'], 'init_visibility prerender lands in column 47' );
+frl_test_same( '', $vis_start_by['ever_visible'], 'omitted ever_visible stays empty on started' );
+frl_test_same( '', $vis_start_by['painted_frame'], 'omitted painted_frame stays empty on started' );
+
+$vis_ab_logs  = frl_test_rum_request(
+	$tmp,
+	true,
+	array(
+		'e'  => 'abandoned',
+		'v'  => 'pre01',
+		'iv' => 'hidden',
+		'ev' => '0',
+		'pf' => '0',
+	)
+);
+$vis_ab_files = (array) glob( $vis_ab_logs . '/beacon-*.tsv' );
+$vis_ab_lines = $vis_ab_files ? file( $vis_ab_files[0], FILE_IGNORE_NEW_LINES ) : array();
+$vis_ab_by    = array_combine( $columns, array_pad( explode( "\t", $vis_ab_lines[1] ?? '' ), count( $columns ), '' ) );
+frl_test_same( 'hidden', $vis_ab_by['init_visibility'], 'init_visibility hidden lands in column 47' );
+frl_test_same( '0', $vis_ab_by['ever_visible'], 'ever_visible = 0 is preserved and not blanked' );
+frl_test_same( '0', $vis_ab_by['painted_frame'], 'painted_frame = 0 is preserved and not blanked' );
+
+$vis_ok_logs  = frl_test_rum_request(
+	$tmp,
+	true,
+	array(
+		'e'  => 'finished',
+		'v'  => 'vis01',
+		'iv' => 'visible',
+		'ev' => '1',
+		'pf' => '1',
+	)
+);
+$vis_ok_files = (array) glob( $vis_ok_logs . '/beacon-*.tsv' );
+$vis_ok_lines = $vis_ok_files ? file( $vis_ok_files[0], FILE_IGNORE_NEW_LINES ) : array();
+$vis_ok_by    = array_combine( $columns, array_pad( explode( "\t", $vis_ok_lines[1] ?? '' ), count( $columns ), '' ) );
+frl_test_same( 'visible', $vis_ok_by['init_visibility'], 'init_visibility visible lands in column 47' );
+frl_test_same( '1', $vis_ok_by['ever_visible'], 'ever_visible = 1 lands in column 48' );
+frl_test_same( '1', $vis_ok_by['painted_frame'], 'painted_frame = 1 lands in column 49' );
+
+$vis_bad_logs  = frl_test_rum_request(
+	$tmp,
+	true,
+	array(
+		'e'  => 'vitals',
+		'v'  => 'bad03',
+		'iv' => 'minimized',
+		'ev' => '2',
+		'pf' => 'yes',
+	)
+);
+$vis_bad_files = (array) glob( $vis_bad_logs . '/beacon-*.tsv' );
+$vis_bad_lines = $vis_bad_files ? file( $vis_bad_files[0], FILE_IGNORE_NEW_LINES ) : array();
+$vis_bad_by    = array_combine( $columns, array_pad( explode( "\t", $vis_bad_lines[1] ?? '' ), count( $columns ), '' ) );
+frl_test_same( '', $vis_bad_by['init_visibility'], 'unlisted init_visibility is rejected' );
+frl_test_same( '', $vis_bad_by['ever_visible'], 'non-boolean ever_visible is rejected' );
+frl_test_same( '', $vis_bad_by['painted_frame'], 'non-boolean painted_frame is rejected' );
 
 // Cleanup.
 foreach ( (array) glob( $tmp . '/wp-content/uploads/fralenuvole/logs/*' ) as $f ) {

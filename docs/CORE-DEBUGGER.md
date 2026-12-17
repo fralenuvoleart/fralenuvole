@@ -27,7 +27,7 @@ Clarity and GA4 load through Tag Manager, which runs late in the page. A page vi
 
 - Location: `uploads/fralenuvole/logs/beacon-YYYY-MM-DD.tsv` (the folder from `frl_get_uploads_location( 'logs' )`). The receiver works the path out from its own location, so the two must match. File names keep the `beacon-` prefix although the feature is called RUM: existing files and the `kinsta-logs` skill read `beacon-*.tsv`.
 - One file per UTC day, tab-separated, the first row names the columns.
-- New columns are appended at the end, so existing columns never shift. On a deploy day the current file keeps its old header until the next UTC day; read by header name and ignore extra trailing fields. Columns 28 to 41 (`ttfb` to `build`) were added in November 2026, followed by columns 42 to 46 (`messenger_channel` to `transfer_kb`); `transfer_kb` stays last because the contract test pins it.
+- New columns are appended at the end, so existing columns never shift. On a deploy day the current file keeps its old header until the next UTC day; read by header name and ignore extra trailing fields. Columns 28 to 41 (`ttfb` to `build`) were added in November 2026, columns 42 to 46 (`messenger_channel` to `transfer_kb`) followed, and columns 47 to 49 (`init_visibility` to `painted_frame`) were appended in December 2026; `painted_frame` stays last because the contract test pins it.
 - The UTF-8 scrub of `msg`/`src` needs the `mbstring` extension; without it the fallback truncates at the first invalid byte (safe, but lossy).
 - Files older than 30 days are deleted automatically; each file is capped at 20 MB.
 - Contains IP addresses and identifiers: protect the folder.
@@ -101,6 +101,9 @@ Clarity and GA4 load through Tag Manager, which runs late in the page. A page vi
 | `slowest_pending_host` | Only on `hidden` and `abandoned`: hostname (max 60 bytes, no path/query, excluding `rum-receiver.php` and `beacon`/`ping` initiators) of the longest-waiting in-flight resource (`responseEnd === 0`), or if none, the slowest completed resource over 1,000 ms. Empty when none qualifies. |
 | `utm_campaign` | On `started`, `vitals`, `messenger_click`, and `submit_ok`: raw `utm_campaign` query parameter, UTF-8 cleaned to 80 bytes (tabs/newlines stripped, leading formula chars escaped). Empty when absent. |
 | `transfer_kb` | Only on `finished` and `vitals`: integer KB of the document navigation entry (`Math.round(nav.transferSize / 1024)`), `0` when served from browser cache, empty when unsupported. |
+| `init_visibility` | Only on `started`: `prerender` when `document.prerendering` is true, else `visible` or `hidden` from `document.visibilityState`, empty when unsupported. |
+| `ever_visible` | On `finished`, `hidden`, `abandoned`, and `vitals`: `1` if the view was ever visible on screen (including after activating from hidden/prerender), `0` if it never became visible, empty when unsupported. |
+| `painted_frame` | On `finished`, `hidden`, `abandoned`, and `vitals`: `1` if a `requestAnimationFrame` callback ran (a frame was drawn), `0` if none ever ran, empty when unsupported. |
 
 ### Reading the log
 
