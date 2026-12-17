@@ -34,6 +34,9 @@ add_filter( 'wp_rest_cache/display_clear_cache_button', '__return_false', 10, 1 
 
 add_filter( 'autoptimize_filter_css_fixurl_newurl', 'frl_thirdparty_autoptimize_absolute_css_urls', 10, 1 );
 
+// Kinsta: prevent non-public taxonomy edits (e.g. Polylang post_translations on post save) from triggering full cache purges.
+add_action( 'init', 'frl_thirdparty_guard_kinsta_term_purges', 20, 0 );
+
 // Kinsta full purge → schedule the external cache warmer.
 add_action( 'kinsta_purge_complete_caches_happened', 'frl_thirdparty_schedule_cache_warmer', 10, 0 );
 
@@ -483,6 +486,53 @@ function frl_greenshift_scope_rest_filter_language( $query ) {
 
 	if ( '' !== $lang ) {
 		$query->set( 'lang', $lang );
+	}
+}
+
+/**
+ * Guard Kinsta's unconditional term-edit full cache purges so hidden internal
+ * taxonomies (e.g. Polylang's `post_translations` updated on post save) do not
+ * wipe the full site, edge, object, and CDN cache.
+ *
+ * Runs at `init` priority 20, after Kinsta's `KMP::init_kmp()` registers its
+ * `edited_term` and `delete_term` hooks at priority 5.
+ *
+ * @return void
+ */
+function frl_thirdparty_guard_kinsta_term_purges(): void {
+	global $kinsta_cache;
+
+	if ( ! isset( $kinsta_cache->kinsta_cache_purge ) || ! is_object( $kinsta_cache->kinsta_cache_purge ) ) {
+		return;
+	}
+
+	$purge = $kinsta_cache->kinsta_cache_purge;
+
+	foreach ( array( 'edited_term', 'delete_term' ) as $hook ) {
+		if ( remove_action( $hook, array( $purge, 'purge_complete_caches' ), 10 ) ) {
+			add_action( $hook, 'frl_thirdparty_kinsta_purge_public_term_only', 10, 3 );
+		}
+	}
+}
+
+/**
+ * Trigger Kinsta's full cache purge on term edit/delete only for public taxonomies.
+ *
+ * @param int    $term_id  Term ID.
+ * @param int    $tt_id    Term taxonomy ID.
+ * @param string $taxonomy Taxonomy slug.
+ * @return void
+ */
+function frl_thirdparty_kinsta_purge_public_term_only( $term_id, $tt_id, $taxonomy ): void {
+	global $kinsta_cache;
+
+	$tax_obj = get_taxonomy( $taxonomy );
+	if ( ! $tax_obj || empty( $tax_obj->public ) ) {
+		return;
+	}
+
+	if ( isset( $kinsta_cache->kinsta_cache_purge ) && is_object( $kinsta_cache->kinsta_cache_purge ) ) {
+		$kinsta_cache->kinsta_cache_purge->purge_complete_caches();
 	}
 }
 

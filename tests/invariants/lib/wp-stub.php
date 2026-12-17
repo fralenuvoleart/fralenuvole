@@ -248,6 +248,30 @@ function add_action( $hook, $callback, $priority = 10, $accepted_args = 1 ) {
 }
 
 /**
+ * Remove a registered action callback from the stub registry.
+ *
+ * @param string $hook     Hook name.
+ * @param mixed  $callback Callback.
+ * @param int    $priority Priority.
+ * @return bool
+ */
+function remove_action( $hook, $callback, $priority = 10 ) {
+	if ( empty( $GLOBALS['frl_test']['actions'][ $hook ][ $priority ] ) ) {
+		return false;
+	}
+
+	$removed = false;
+	foreach ( $GLOBALS['frl_test']['actions'][ $hook ][ $priority ] as $idx => $entry ) {
+		if ( $entry[0] === $callback ) {
+			unset( $GLOBALS['frl_test']['actions'][ $hook ][ $priority ][ $idx ] );
+			$removed = true;
+		}
+	}
+
+	return $removed;
+}
+
+/**
  * Alias of add_action for the stub registry.
  *
  * @param string $hook          Hook name.
