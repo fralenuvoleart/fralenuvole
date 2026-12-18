@@ -546,7 +546,11 @@ const FRL_DEFAULT_FIELDS = array(
 				'description'       => 'One image size per line. Format: name|width|height|Label',
 				'type'              => 'textlist',
 				'rows'              => 3,
-				'default'           => '',
+				'default'           => '
+					medium|420|420|Mobile size (420x420)
+					medium_large|768|0|Medium large (768w)
+					1536x1536|1536|1536|High-res (1536x1536)
+				',
 				'sanitize_callback' => 'sanitize_textarea_field',
 			),
 		),
