@@ -126,14 +126,17 @@ function frl_currency_maybe_schedule_cron(): void {
 		return;
 	}
 
+	// Short-circuit when already scheduled so public requests skip domain config lookup.
+	if ( wp_next_scheduled( FRL_CURRENCY_CRON_HOOK ) ) {
+		return;
+	}
+
 	$config = frl_currency_get_config();
 	if ( ( $config['source'] ?? 'fixed' ) !== 'nbg' ) {
 		return;
 	}
 
-	if ( ! wp_next_scheduled( FRL_CURRENCY_CRON_HOOK ) ) {
-		wp_schedule_event( frl_currency_next_schedule_timestamp(), 'daily', FRL_CURRENCY_CRON_HOOK );
-	}
+	wp_schedule_event( frl_currency_next_schedule_timestamp(), 'daily', FRL_CURRENCY_CRON_HOOK );
 }
 
 /**

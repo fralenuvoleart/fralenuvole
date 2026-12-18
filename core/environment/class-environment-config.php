@@ -64,7 +64,9 @@ class Frl_Environment_Config {
 		}
 
 		if ( $instance_partial_name === null ) {
-			frl_log( "No valid constant name mapping found for domain: '{domain}'.", array( 'domain' => $raw_request_domain ) );
+			// Only email alerts for admin/migrate requests so bots or Kinsta temp domains cannot spam admin mail.
+			$should_email = function_exists( 'frl_has_access' ) && frl_has_access();
+			frl_log( "No valid constant name mapping found for domain: '{domain}'.", array( 'domain' => $raw_request_domain ), $should_email );
 			return null;
 		}
 		if ( ! defined( 'FRL_ENV_DEFAULT' ) || ! defined( $instance_partial_name ) ) {
