@@ -169,5 +169,21 @@ return array(
 				),
 			),
 		),
+		'hr-outsourcing'       => array(
+			'title'     => 'Hiring staff in Georgia without an in-house HR team?',
+			'text'      => 'Our Tbilisi HR and legal specialists handle recruiting, bilingual contracts, monthly payroll, Work Permits, and Employer of Record hiring.',
+			'btn_label' => 'Explore HR Outsourcing Service',
+			'btn_url'   => 'hr-outsourcing-georgia',
+			'links'     => array(
+				array(
+					'label' => 'Company Registration',
+					'url'   => 'company-registration-georgia',
+				),
+				array(
+					'label' => 'Work Permit',
+					'url'   => 'work-permit-georgia',
+				),
+			),
+		),
 	),
 );
