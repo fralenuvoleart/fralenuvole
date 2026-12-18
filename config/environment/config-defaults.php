@@ -105,7 +105,8 @@ const FRL_ENV_DEFAULT_STAGING = array(
 		'blog_public' => 0,
 	),
 	'plugin_options' => array(
-		'debug' => true,
+		'debug'       => true,
+		'footer_html' => '',
 	),
 );
 
