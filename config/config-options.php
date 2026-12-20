@@ -81,14 +81,14 @@ const FRL_DEFAULT_FIELDS = array(
 			),
 			'image_preload_featured'             => array(
 				'label'             => 'Preload featured images',
-				'description'       => 'Master switch for featured image preloading.',
+				'description'       => 'Master switch for featured image preloading on all singular pages and posts (prefers .avif/.webp when available).',
 				'type'              => 'checkbox',
 				'default'           => 1,
 				'sanitize_callback' => 'absint',
 			),
 			'image_preload_featured_responsive'  => array(
-				'label'             => 'Preload Link with Responsive Images',
-				'description'       => 'On: Preload responsive srcset + mobile-hero override. Off: Preload single image, All other post-types are always responsive, with no mobile override, regardless of this setting.',
+				'label'             => 'Mobile & responsive hero preload (Home & Services)',
+				'description'       => 'Applies to Home and Service pages only. On: preload responsive srcset (desktop) + 1536px mobile-hero override. Off: preload single full-size image. All other post types always use a responsive srcset with no mobile override.',
 				'type'              => 'checkbox',
 				'default'           => 0,
 				'sanitize_callback' => 'absint',
