@@ -163,6 +163,41 @@
         }
     }
 
+    function setFieldElementsValue(fieldName, value) {
+        // Perform targeted queries (broadened to ensure detection)
+        var selectors = [
+            '[name="' + fieldName + '"]',
+            '[name$="[' + fieldName + ']"]',
+            '[data-name="' + fieldName + '"]'
+        ];
+
+        for (var s = 0; s < selectors.length; s++) {
+            var query = selectors[s];
+            var elements = document.querySelectorAll(query);
+
+            for (var e = 0; e < elements.length; e++) {
+                var el = elements[e];
+
+                // Only update if value is different to minimize DOM churn
+                if (el.value !== value || el.getAttribute('value') !== value) {
+                    el.value = value;
+                    el.setAttribute('value', value);
+
+                    // WS Form specific state attribute
+                    if (el.hasAttribute('data-wsf-value')) {
+                        el.setAttribute('data-wsf-value', value);
+                    }
+
+                    // Dispatch events to notify form logic
+                    try {
+                        el.dispatchEvent(new Event('input', { bubbles: true }));
+                        el.dispatchEvent(new Event('change', { bubbles: true }));
+                    } catch (e) {}
+                }
+            }
+        }
+    }
+
     /**
      * Optimized form population with cookie string caching
      */
@@ -175,40 +210,17 @@
 
         for (var i = 0; i < keys.length; i++) {
             var key = keys[i];
-            var fieldName = CONFIG.fieldPrefix + key;
             var value = getCookie(key, cookieString) || (defaults[key] || '');
-            
-            // Perform targeted queries (broadened to ensure detection)
-            var selectors = [
-                '[name="' + fieldName + '"]',
-                '[name$="[' + fieldName + ']"]',
-                '[data-name="' + fieldName + '"]'
-            ];
-            
-            for (var s = 0; s < selectors.length; s++) {
-                var query = selectors[s];
-                var elements = document.querySelectorAll(query);
-                
-                for (var e = 0; e < elements.length; e++) {
-                    var el = elements[e];
-                    
-                    // Only update if value is different to minimize DOM churn
-                    if (el.value !== value || el.getAttribute('value') !== value) {
-                        el.value = value;
-                        el.setAttribute('value', value);
-                        
-                        // WS Form specific state attribute
-                        if (el.hasAttribute('data-wsf-value')) {
-                            el.setAttribute('data-wsf-value', value);
-                        }
+            setFieldElementsValue(CONFIG.fieldPrefix + key, value);
+        }
 
-                        // Dispatch events to notify form logic
-                        try {
-                            el.dispatchEvent(new Event('input', { bubbles: true }));
-                            el.dispatchEvent(new Event('change', { bubbles: true }));
-                        } catch (e) {}
-                    }
-                }
+        // Page-live fields come directly from localized config, never from cookies.
+        var liveKeys = Array.isArray(CONFIG.liveKeys) ? CONFIG.liveKeys : ['language'];
+        for (var l = 0; l < liveKeys.length; l++) {
+            var liveKey = liveKeys[l];
+            var liveValue = typeof CONFIG[liveKey] === 'string' ? CONFIG[liveKey] : '';
+            if (liveValue) {
+                setFieldElementsValue(CONFIG.fieldPrefix + liveKey, liveValue);
             }
         }
     }

@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Per-environment CTA templates: URL, template, subject.
-// Each entry is a list of actions; {reference_id}, {template}, {subject} and
+// Each entry is a list of actions; {reference_id}, {language}, {template}, {subject} and
 // {br} placeholders are resolved at click time (client) or email-build time.
 const FRL_CTA_TEMPLATES = array(
 	'default' => array(),
@@ -23,18 +23,18 @@ const FRL_CTA_TEMPLATES = array(
 		array(
 			'action_id' => 'whatsapp',
 			'url'       => 'https://wa.me/995599654454?text={template}',
-			'template'  => "Support number: PIN-{reference_id}-PBS (please do not delete)\r\n---\r\nHello, please type your message below.{br}{br}",
+			'template'  => "Support number: PIN-{language}-{reference_id}-PBS (please do not delete)\r\n---\r\nHello, please type your message below.{br}{br}",
 		),
 		array(
 			'action_id' => 'telegram',
 			'url'       => 'https://t.me/pbservicesGeorgia?text={template}',
-			'template'  => "Support number: PIN-{reference_id}-PBS (please do not delete)\r\n---\r\nHello, please type your message below.{br}{br}",
+			'template'  => "Support number: PIN-{language}-{reference_id}-PBS (please do not delete)\r\n---\r\nHello, please type your message below.{br}{br}",
 		),
 		array(
 			'action_id' => 'email',
 			'url'       => 'mailto:info@pbservices.ge?subject={subject}&body={template}',
 			'subject'   => 'PB Services Enquiry from Website',
-			'template'  => "Hello,\r\nI'd like to enquire about your services.\r\n\r\n\r\n---\r\nSupport number: PIN-{reference_id}-PBS",
+			'template'  => "Hello,\r\nI'd like to enquire about your services.\r\n\r\n\r\n---\r\nSupport number: PIN-{language}-{reference_id}-PBS",
 		),
 	),
 	'pbp'     => array(

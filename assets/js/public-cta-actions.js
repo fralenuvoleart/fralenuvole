@@ -24,8 +24,9 @@
         if (actionConfig.template) {
             var template = actionConfig.template;
             
-            // 1. Replace reference_id
+            // 1. Replace reference_id and live page language
             template = template.replace(/{reference_id}/g, referenceId || '');
+            template = template.replace(/{language}/g, CONFIG.language || '');
 
             // 2. Replace {field-data-name:xxx} with value from element having data-name="xxx"
             template = template.replace(/{field-data-name:([^}]+)}/g, function(match, fieldName) {
@@ -54,7 +55,8 @@
         data.append('action_id', actionId);
         data.append('page_url', options.pageUrl || window.location.href);
         data.append('referer', options.referer !== undefined ? options.referer : (document.referrer || ''));
-        data.append('language', CONFIG.language || '');
+        var language = options.language !== undefined ? options.language : (CONFIG.language || '');
+        data.append('language', language);
         
         var cookieData = options.cookieData || {};
         var isRetry = !!options.cookieData;
@@ -90,6 +92,7 @@
                         cookieData: cookieData,
                         pageUrl: options.pageUrl || window.location.href,
                         referer: options.referer !== undefined ? options.referer : (document.referrer || ''),
+                        language: language,
                         timestamp: options.timestamp || new Date().getTime()
                     });
                     localStorage.setItem('frl_cta_queue', JSON.stringify(queue));
@@ -116,6 +119,7 @@
                             cookieData: item.cookieData,
                             pageUrl: item.pageUrl,
                             referer: item.referer,
+                            language: item.language,
                             timestamp: item.timestamp
                         });
                     }

@@ -127,7 +127,7 @@ function frl_wsf_load_email_template( string $name ): string {
 
 /**
  * Build a CTA URL from FRL_CTA_TEMPLATES, mirroring the client-side pipeline:
- * translate → substitute {reference_id} → {br}→CRLF → encodeURIComponent.
+ * translate → substitute {reference_id}/{language} → {br}→CRLF → encodeURIComponent.
  *
  * @param string $action_id CTA action id (whatsapp|telegram|email).
  * @param mixed  $submit    Submit object.
@@ -157,7 +157,11 @@ function frl_wsf_build_cta_url( string $action_id, $submit ): string {
 
 	// Same Polylang string as the CTA module → same translation.
 	$template = frl_get_translation( (string) ( $def['template'] ?? '' ), $lang );
-	$template = str_replace( '{reference_id}', frl_wsf_get_submitted_reference_id( $submit ), $template );
+	$template = str_replace(
+		array( '{reference_id}', '{language}' ),
+		array( frl_wsf_get_submitted_reference_id( $submit ), strtoupper( $lang ) ),
+		$template
+	);
 	// {br} → CRLF AFTER translation (matches call_to_actions.php).
 	$template = str_replace( '{br}', "\r\n", $template );
 

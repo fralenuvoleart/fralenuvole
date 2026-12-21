@@ -55,6 +55,8 @@ function frl_channel_tracking_enqueue() {
 	}
 	unset( $action );
 
+	$language = function_exists( 'frl_get_language' ) ? strtoupper( frl_get_language() ) : '';
+
 	$config = array(
 		'cookiePrefix'      => '_' . CT_ATTR_PREFIX . '_',
 		'fieldPrefix'       => CT_ATTR_PREFIX . '_',
@@ -62,13 +64,14 @@ function frl_channel_tracking_enqueue() {
 		'cookiePath'        => CT_ATTR_COOKIE_PATH,
 		'cookieDomain'      => CT_ATTR_COOKIE_DOMAIN,
 		'keys'              => CT_ATTR_KEYS,
+		'liveKeys'          => CT_LIVE_KEYS,
+		'language'          => $language,
 		'ctaActions'        => $actions,
 		'referenceIdLength' => CT_ATTR_REFERENCE_ID_LENGTH,
 	);
 
 	if ( $has_any_webhook ) {
-		$config['ajaxUrl']  = admin_url( 'admin-ajax.php' );
-		$config['language'] = function_exists( 'frl_get_language' ) ? strtoupper( frl_get_language() ) : '';
+		$config['ajaxUrl'] = admin_url( 'admin-ajax.php' );
 	}
 
 	$localized = wp_localize_script( 'frl-channel-tracking', 'frlChannelTrackingConfig', $config );

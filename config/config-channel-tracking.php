@@ -28,3 +28,7 @@ const CT_ATTR_KEYS                = array(
 	'landing',
 	'reference_id',
 );
+// Page-live keys read from localized config, never stored in cookies.
+const CT_LIVE_KEYS = array(
+	'language',
+);

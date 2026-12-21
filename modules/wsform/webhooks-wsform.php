@@ -56,24 +56,26 @@ function frl_wsf_clear_channel_tracking_errors( mixed $field_error_action_array,
 	$configs = frl_wsf_get_matching_configs( $form_id );
 
 	$fields_to_clear = array();
+	$all_ct_keys     = array_merge(
+		defined( 'CT_ATTR_KEYS' ) && is_array( CT_ATTR_KEYS ) ? CT_ATTR_KEYS : array(),
+		defined( 'CT_LIVE_KEYS' ) && is_array( CT_LIVE_KEYS ) ? CT_LIVE_KEYS : array()
+	);
 	foreach ( $configs as $config ) {
 		$fields_map = $config['fields_map'] ?? array();
 		foreach ( $fields_map as $key => $field_id ) {
-			// Clear validation errors for all channel tracking fields.
-			// We check against the known keys defined in CT_ATTR_KEYS.
+			// Clear validation errors for all channel tracking fields (cookie + live).
 			$is_channel_field = false;
-			if ( defined( 'CT_ATTR_KEYS' ) && is_array( CT_ATTR_KEYS ) ) {
-				foreach ( CT_ATTR_KEYS as $ct_key ) {
-					// Match keys like 'Channel Source', 'Channel Medium', etc.
-					// Also match 'Reference ID' as it's populated by the same script.
-					if ( strcasecmp( $key, 'Channel ' . $ct_key ) === 0 || strcasecmp( $key, 'Reference ID' ) === 0 ) {
+			if ( ! empty( $all_ct_keys ) ) {
+				foreach ( $all_ct_keys as $ct_key ) {
+					// Match 'Channel <key>' plus unprefixed 'Reference ID' and 'Language'.
+					if ( strcasecmp( $key, 'Channel ' . $ct_key ) === 0 || strcasecmp( $key, 'Reference ID' ) === 0 || strcasecmp( $key, 'Language' ) === 0 ) {
 						$is_channel_field = true;
 						break;
 					}
 				}
 			} else {
-				// Fallback if CT_ATTR_KEYS is not defined
-				if ( str_starts_with( $key, 'Channel ' ) || $key === 'Reference ID' ) {
+				// Fallback if CT_ATTR_KEYS/CT_LIVE_KEYS are not defined
+				if ( str_starts_with( $key, 'Channel ' ) || $key === 'Reference ID' || $key === 'Language' ) {
 					$is_channel_field = true;
 				}
 			}
