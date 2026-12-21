@@ -4,8 +4,8 @@
  * gate and the bare-path multi-candidate fix.
  * Run: php tests/phone-pattern-gate-test.php
  *
- * Self-contained — does not require WordPress. Exercises the REAL module
- * files (phone-sanitizer-audit.php snapshots inline copies instead).
+ * Self-contained — does not require WordPress. Exercises the real phone
+ * validation and sanitization module files directly.
  */
 
 define( 'ABSPATH', true );
@@ -175,6 +175,80 @@ check(
 	exp_prepend( '995995595525', false, '995', false ),
 	frl_phone_maybe_prepend_country_code( '995995595525' )
 );
+
+echo "\n=== 5. CONFIG, NORMALIZATION, BATCH & MULTI-NUMBER CONTRACTS ===\n";
+
+check_bool( 'PHONE_COUNTRY_CONFIGS defined', true, defined( 'PHONE_COUNTRY_CONFIGS' ) );
+check_bool( 'PHONE_DEFAULT_COUNTRY_CODE defined', true, defined( 'PHONE_DEFAULT_COUNTRY_CODE' ) );
+check_bool( 'legacy PHONE_PATTERN_GEORGIA removed', false, defined( 'PHONE_PATTERN_GEORGIA' ) );
+check_bool( 'legacy PHONE_PATTERN_SOUTHAFRICA removed', false, defined( 'PHONE_PATTERN_SOUTHAFRICA' ) );
+check_bool( 'config has 200+ entries', true, count( PHONE_COUNTRY_CONFIGS ) > 200 );
+check_bool( 'entry 0 is Georgia (995)', true, '995' === ( PHONE_COUNTRY_CONFIGS[0]['code'] ?? null ) );
+check_bool( 'no legacy pipe-separator keys', false, isset( PHONE_COUNTRY_CONFIGS['27|mobile'] ) );
+
+$all_entries_valid = true;
+foreach ( PHONE_COUNTRY_CONFIGS as $cfg_entry ) {
+	if ( ! is_array( $cfg_entry ) || ! array_key_exists( 'code', $cfg_entry ) || ! array_key_exists( 'pattern', $cfg_entry ) ) {
+		$all_entries_valid = false;
+		break;
+	}
+	if ( null !== $cfg_entry['pattern'] && false === @preg_match( $cfg_entry['pattern'], '' ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		$all_entries_valid = false;
+		break;
+	}
+}
+check_bool( 'every PHONE_COUNTRY_CONFIGS entry has valid keys and regex', true, $all_entries_valid );
+
+check(
+	'full-width Unicode digits normalized',
+	exp_sanitize( '+995555123456', '995', 12, true ),
+	frl_phone_number_sanitize( "\u{FF15}\u{FF15}\u{FF15}123456" )
+);
+check(
+	'invisible zero-width chars stripped',
+	exp_sanitize( '+995599654454', '995', 12, true ),
+	frl_phone_number_sanitize( "+995\u{200B}599\u{200E}654454" )
+);
+check(
+	'vanity letters converted when enabled',
+	exp_sanitize( '+18003569377', '1', 11, true ),
+	frl_phone_number_sanitize( '+1-800-FLOWERS', true )
+);
+check(
+	'011 international exit prefix normalized',
+	exp_sanitize( '+995599654454', '995', 12, true ),
+	frl_phone_number_sanitize( '011 995 599 654 454' )
+);
+
+$batch = frl_phone_number_sanitize_batch( array( '555123456', '0821234567', null, '' ) );
+check_bool( 'batch count preserved', true, 4 === count( $batch ) );
+check_bool( 'batch[0] GE clean', true, '+995555123456' === $batch[0]['clean'] );
+check_bool( 'batch[1] SA clean', true, '+27821234567' === $batch[1]['clean'] );
+check_bool( 'batch[2] null empty', true, '' === $batch[2]['clean'] && '' === $batch[3]['clean'] );
+
+$split_slash = frl_phone_split_multiple_numbers( '555123456 / 0821234567' );
+check_bool( 'split slash yields 2 sanitized numbers', true, 2 === count( $split_slash ) && '+995555123456' === $split_slash[0]['clean'] && '+27821234567' === $split_slash[1]['clean'] );
+check_bool( 'split semicolon yields 2 numbers', true, 2 === count( frl_phone_split_multiple_numbers( '555123456; 0821234567' ) ) );
+check_bool( 'split "or" yields 2 numbers', true, 2 === count( frl_phone_split_multiple_numbers( '555123456 or 0821234567' ) ) );
+check_bool( 'split "and" yields 2 numbers', true, 2 === count( frl_phone_split_multiple_numbers( '555123456 and 0821234567' ) ) );
+
+$split_ext = frl_phone_split_multiple_numbers( '555123456, ext. 42' );
+check_bool( 'comma extension stays 1 GE number', true, 1 === count( $split_ext ) && '995' === $split_ext[0]['code'] );
+
+$real_world = array(
+	array( 'SA bare international', '27817232816', exp_sanitize( '+27817232816', '27', 11, true ) ),
+	array( 'SA mobile trunk 069', '0692730173', exp_sanitize( '+27692730173', '27', 11, true ) ),
+	array( 'SA mobile trunk 078', '0788264593', exp_sanitize( '+27788264593', '27', 11, true ) ),
+	array( 'AU bare international', '61432513335', exp_sanitize( '+61432513335', '61', 11, true ) ),
+	array( 'AZ bare international', '994503333724', exp_sanitize( '+994503333724', '994', 12, true ) ),
+	array( 'GE bare international valid', '995599654454', exp_sanitize( '+995599654454', '995', 12, true ) ),
+	array( 'GE national with trunk', '0599654454', exp_sanitize( '+995599654454', '995', 12, true ) ),
+	array( 'GE explicit formatted', '+995 (599) 65 44 54', exp_sanitize( '+995599654454', '995', 12, true ) ),
+);
+foreach ( $real_world as $rw_case ) {
+	list( $rw_label, $rw_input, $rw_expected ) = $rw_case;
+	check( "{$rw_label} [{$rw_input}]", $rw_expected, frl_phone_number_sanitize( $rw_input ) );
+}
 
 echo "\n=== SUMMARY ===\n";
 echo "  Passed: {$pass}\n";

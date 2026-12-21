@@ -1,41 +1,42 @@
 # Invariant tests
 
-Dependency-free tests for the plugin logic that broke in the 5.8.8 → 5.8.9
-review. They run on plain PHP, with WordPress functions stubbed: no database,
-no WordPress load, no network.
+Dependency-free subsystem contract tests for `fralenuvole`. Each `*-test.php`
+file runs in its own plain-PHP process against `lib/wp-stub.php` so constants
+and stubbed WordPress functions stay isolated, with no database, WordPress
+boot, or network calls.
 
 ## Run
 
 ```sh
-php tests/invariants/run.php          # full output
-php tests/invariants/run.php --quiet  # one line per file (used by the hook)
+./check.sh                            # full repo gate: php -l + invariants + phone gate
+php tests/invariants/run.php          # full TAP output across all *-test.php files
+php tests/invariants/run.php --quiet  # one summary line per subsystem file
 ```
 
-## What each file guards
+## Subsystem layout (`one file per subsystem`)
 
-| File | Invariant |
+Add new regressions to the matching subsystem file below rather than creating
+date-, audit-, or single-bug test files (split out a new subsystem file only
+when `define()` constants or WordPress function stubs would collide):
+
+| File | Subsystem contracts guarded |
 |---|---|
-| `rewriter-invalidation-test.php` | The registered-slug hash is compared once per request; a steady request performs no option writes; a changed registry writes the hash and bumps the version once. |
-| `flush-accounting-test.php` | One flush per requested change, never on frontend, never in the same request that changed the settings; an init-time flush survives a request that exits before `wp_loaded`; activation schedules one flush event. |
-| `cache-key-contract-test.php` | Language groups prefix the key with the language, other groups ignore it, and array keys are hashed so `a/b` and `ab` stay distinct. |
-| `meta-clear-test.php` | Tracked translated meta is cleared across every active language, issues no deletes when nothing was tracked, and a deleted language purges the whole group. |
-| `rewriter-routing-test.php` | Production URL shapes (fixture in `fixtures/live-rewriter.php`): single-CPT bases per language, `/feed/` 404 with comments disabled, taxonomy base removal, no hijack of core/Polylang URLs, post-vs-category under `/blog/`, team-member-vs-page under `/about/`. Goal: no 404 on a valid URL. |
+| `cache-test.php` | Cache key generation, language-group scoping, group config consistency, O(1) generation purges, translated-meta invalidation. |
+| `channel-tracking-test.php` | Live page language in `frlChannelTrackingConfig`, CTA templates, email directives, and webhook channel filtering. |
+| `core-and-admin-test.php` | Core bootstrap, lifecycle upgrades, options autoload/defaults, access control, admin import/export, custom `robots.txt`, error handling, webhooks, module path safety. |
+| `currency-conversion-test.php` | NBG exchange-rate parsing (incl. `quantity > 1`), currency shortcodes, and schema price conversion. |
+| `environment-test.php` | Domain environment resolution, unmapped-host alert suppression, and currency cron short-circuiting/scheduling. |
+| `language-permissions-test.php` | Per-language post-type edit capabilities (`edit_{type}_lang_{slug}`) and REST/admin enforcement. |
+| `post-cta-test.php` | Public post CTA injection guards, placement, and static mode. |
+| `public-seo-and-performance-test.php` | `[frl_year]` / `frl_*` rendering across The SEO Framework paths and per-size `.avif`/`.webp` featured-image preload fallback. |
+| `rewriter-test.php` | Registered-slug hash invalidation, next-request rewrite-flush accounting, path utils, language-scoped slug lookups, and live URL routing shapes (`fixtures/live-rewriter.php`). |
+| `rum-contract-test.php` | RUM beacon receiver event validation and 46-column TSV schema contract. |
+| `schema-test.php` | Schema.org ACPT & ACF/SCF repeaters, Service OfferCatalog/HowTo mappings, dot-path translation rules, sparse-list re-indexing, property merging, nested resolver translation. |
+| `translator-and-modules-test.php` | Polylang adapter fallbacks, term/meta translation, ACF calculated options, Kinsta non-public taxonomy purge guard, Autoptimize deduplication. |
+| `wsform-test.php` | WS Form visible `tel` international validation label translation (`wsf_pre_render`). |
 
-The routing fixture mirrors `pbservices.ge`: languages en/ru/ar/zh, `en` hidden;
-`/blog/%postname%/`; category base removal; `service` bases en/services,
-ru/uslugi, ar/offers (no zh); comments disabled; posts page `blog`.
-
-Each test fails with `NOT OK - <description>` and the expected/actual values,
-and the runner exits non-zero.
-
-## Pre-commit hook
-
-```sh
-tests/invariants/install-pre-commit.sh
-```
-
-Installs `.git/hooks/pre-commit`: runs the invariant tests, then `php -l` on
-staged PHP files. An existing non-Fralenuvole hook is backed up first.
+Each test file must end with `frl_test_done();`; failures print
+`NOT OK - <description>` with expected/actual values and exit non-zero.
 
 ## Staging smoke check
 

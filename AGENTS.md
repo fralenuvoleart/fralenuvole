@@ -19,5 +19,9 @@ Global rules live in `~/code/knowledge/USER.md` (loaded automatically); do not d
   and `FRL_RUM_COLUMNS` contracts documented in `~/code/knowledge/FACTS.md` and `systemPatterns.md`.
 - Invariant tests must end with `frl_test_done();`; check coding standards with
   `vendor/bin/phpcs -q; echo $?`.
+- Group invariant tests by subsystem in `tests/invariants/<subsystem>-test.php` (keeping incompatible
+  `define()` or WordPress function stubs in separate subsystem files); extend existing subsystem files
+  on bug fixes rather than creating date-, audit-, ticket-, or single-bug-named test files, and never
+  leave un-gated test scripts outside `check.sh`.
 - Keep comments short (1–2 lines stating what or why); longer rationale belongs in `systemPatterns.md`.
 - If a fix regresses something, revert and report.

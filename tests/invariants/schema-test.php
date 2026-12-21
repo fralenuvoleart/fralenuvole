@@ -1,9 +1,8 @@
 <?php
 /**
- * Invariant: Schema repeater reading auto-detects ACPT and ACF/SCF formats via
- * frl_get_repeater_field(), Service OfferCatalog and HowTo read field mappings
- * from environment schema config (omitting empty stubs when unconfigured or
- * unpriced), and PBS environments inherit the schema mappings from template.
+ * Invariant: Schema.org subsystem contracts — repeater reading (ACPT & ACF/SCF),
+ * Service OfferCatalog/HowTo templates, dot-path translation rules, sparse list
+ * re-indexing, property merging, and nested resolver translation.
  *
  * @package Fralenuvole
  */
@@ -22,9 +21,34 @@ if ( ! function_exists( 'get_post_meta' ) ) {
 	}
 }
 
+$GLOBALS['frl_test_post_meta_calls']  = 0;
+$GLOBALS['frl_test_translate_prefix'] = '';
+
 if ( ! function_exists( 'frl_get_post_meta' ) ) {
 	function frl_get_post_meta( $post_id, $key, $single = true ) {
+		++$GLOBALS['frl_test_post_meta_calls'];
 		return get_post_meta( $post_id, $key, $single );
+	}
+}
+
+if ( ! function_exists( 'frl_get_translation' ) ) {
+	function frl_get_translation( $value ) {
+		return $GLOBALS['frl_test_translate_prefix'] . $value;
+	}
+}
+
+if ( ! function_exists( 'have_rows' ) ) {
+	$GLOBALS['frl_test_acf_rows'] = array();
+	$GLOBALS['frl_test_acf_idx']  = -1;
+	function have_rows( $repeater, $post_id ) {
+		unset( $repeater, $post_id );
+		return ( $GLOBALS['frl_test_acf_idx'] + 1 ) < count( $GLOBALS['frl_test_acf_rows'] );
+	}
+	function the_row() {
+		++$GLOBALS['frl_test_acf_idx'];
+	}
+	function get_sub_field( $name ) {
+		return $GLOBALS['frl_test_acf_rows'][ $GLOBALS['frl_test_acf_idx'] ][ $name ] ?? null;
 	}
 }
 
@@ -386,5 +410,157 @@ frl_test_same( '1', $howto_built['step'][0]['position'], 'Step 1 position set' )
 frl_test_same( 'Prepare documents', $howto_built['step'][0]['name'], 'Step 1 name resolved' );
 frl_test_same( '2', $howto_built['step'][1]['position'], 'Step 2 position set' );
 frl_test_same( 'File application and pay state fee.', $howto_built['step'][1]['text'], 'Step 2 text resolved' );
+
+// --- Dot-path translation rules ---
+// 2. Schema dot-path matching: exact or child prefix only, never sibling prefix.
+frl_test_same(
+	false,
+	frl_schema_should_translate_key( 'name', 'author.name', array( '!author.name' ) ),
+	'dot-path skip rule matches exact path'
+);
+frl_test_same(
+	false,
+	frl_schema_should_translate_key( 'given', 'author.name.given', array( '!author.name' ) ),
+	'dot-path skip rule matches child path'
+);
+frl_test_same(
+	true,
+	frl_schema_should_translate_key( 'namespace', 'author.namespace', array( '!author.name', 'namespace' ) ),
+	'dot-path skip rule does not match sibling prefix (author.namespace vs author.name)'
+);
+frl_test_same(
+	true,
+	frl_schema_should_translate_key( 'name', 'author.name', array( 'author.name' ) ),
+	'dot-path include rule matches exact path'
+);
+frl_test_same(
+	false,
+	frl_schema_should_translate_key( 'namespace', 'author.namespace', array( 'author.name' ) ),
+	'dot-path include rule does not match sibling prefix'
+);
+
+// --- ACF cursor, unresolved placeholders, repeater indexing & list merging ---
+// 1. INCLUDES-1: frl_schema_get_repeater_rows_acf() advances cursor with the_row() and terminates.
+$GLOBALS['frl_test_acf_rows'] = array(
+	array(
+		'title'  => 'Step One',
+		'answer' => 'Do A',
+	),
+	array(
+		'title'  => 'Step Two',
+		'answer' => 'Do B',
+	),
+);
+$GLOBALS['frl_test_acf_idx']  = -1;
+
+$acf_rows = frl_schema_get_repeater_rows_acf(
+	42,
+	'howto',
+	array(
+		'name' => 'title',
+		'text' => 'answer',
+	)
+);
+frl_test_same( 2, count( $acf_rows ), 'INCLUDES-1: ACF repeater returns both rows without infinite loop' );
+frl_test_same( 'Step Two', $acf_rows[1]['name'] ?? '', 'INCLUDES-1: second row populated via the_row()' );
+
+// 2. INCLUDES-7: unresolved {{placeholder}} returns null without calling frl_get_post_meta().
+$calls_before = $GLOBALS['frl_test_post_meta_calls'];
+$unresolved   = frl_schema_resolve_value( 42, '{{nonexistent_token}}', array( '{{known}}' => 'val' ) );
+frl_test_same( null, $unresolved, 'INCLUDES-7: unresolved {{placeholder}} returns null' );
+frl_test_same( $calls_before, $GLOBALS['frl_test_post_meta_calls'], 'INCLUDES-7: no DB postmeta lookup for unresolved {{placeholder}}' );
+
+// 3. PUBLIC-2: repeater builder partitions static/template props (position => {{index}}) from @field: keys.
+$GLOBALS['frl_test_meta'][42]['steps'] = array(
+	'title'  => array( 'First', 'Second' ),
+	'answer' => array( 'Body 1', 'Body 2' ),
+);
+
+$built_steps = frl_schema_generator_build_repeater(
+	42,
+	array(
+		'repeater' => 'steps',
+		'source'   => 'acpt',
+		'@type'    => 'HowToStep',
+		'position' => '{{index}}',
+		'name'     => '@field:title',
+		'text'     => '@field:answer',
+	),
+	array()
+);
+frl_test_same( 2, count( $built_steps ), 'PUBLIC-2: ACPT repeater builds both steps even with position={{index}} first' );
+frl_test_same( '1', $built_steps[0]['position'] ?? '', 'PUBLIC-2: step 1 gets position 1' );
+frl_test_same( '2', $built_steps[1]['position'] ?? '', 'PUBLIC-2: step 2 gets position 2' );
+
+// 4. PUBLIC-3: list array with empty index 0 re-indexes with array_values() so JSON-LD stays a list.
+$GLOBALS['frl_test_meta'][42]['linkedin'] = '';
+$GLOBALS['frl_test_meta'][42]['facebook'] = 'https://facebook.com/example';
+
+$same_as = frl_schema_generator_build(
+	42,
+	array( '@field:linkedin', '@field:facebook' ),
+	array()
+);
+frl_test_same( array( 'https://facebook.com/example' ), $same_as, 'PUBLIC-3: sparse list re-indexed to 0-based JSON array' );
+frl_test_ok( array_is_list( $same_as ), 'PUBLIC-3: result passes array_is_list()' );
+
+// 12. PUBLIC__SCHEMA-1: frl_schema_merge_properties() replaces list properties cleanly without dropping items.
+$merged_schema = frl_schema_merge_properties(
+	array(
+		'@type'  => 'BlogPosting',
+		'author' => array(
+			'@type' => 'Person',
+			'name'  => 'Old',
+		),
+	),
+	array(
+		'author' => array(
+			array(
+				'@type' => 'Person',
+				'name'  => 'Author A',
+			),
+			array(
+				'@type' => 'Person',
+				'name'  => 'Author B',
+			),
+		),
+	)
+);
+frl_test_ok( array_is_list( $merged_schema['author'] ), 'PUBLIC__SCHEMA-1: list author property remains a list after merge' );
+frl_test_same( 2, count( $merged_schema['author'] ), 'PUBLIC__SCHEMA-1: both authors preserved after merge' );
+
+// Nested address strings are translated while structural keys stay untouched.
+$GLOBALS['frl_test_translate_prefix'] = 'TR:';
+require_once FRL_TEST_PLUGIN_DIR . 'config/config-schema.php';
+require_once FRL_TEST_PLUGIN_DIR . 'public/schema/class-resolver.php';
+
+$resolved_nested                      = frl_schema_resolver_resolve(
+	array(
+		'@type'   => 'Organization',
+		'address' => array(
+			'@type'           => 'PostalAddress',
+			'addressLocality' => 'Tbilisi',
+			'url'             => 'https://example.com',
+		),
+	),
+	'',
+	array( '{{site_name}}' => 'Example' )
+);
+$GLOBALS['frl_test_translate_prefix'] = '';
+frl_test_same( 'PostalAddress', $resolved_nested['address']['@type'], 'PUBLIC__SCHEMA-2: nested @type is not translated' );
+frl_test_same( 'TR:Tbilisi', $resolved_nested['address']['addressLocality'], 'PUBLIC__SCHEMA-2: nested addressLocality is translated' );
+frl_test_same( 'https://example.com', $resolved_nested['address']['url'], 'PUBLIC__SCHEMA-2: nested url is not translated' );
+
+// 16. S3-1: '!' exclusion rules still override inherited subtree translation in frl_schema_should_translate_key().
+frl_test_same(
+	false,
+	frl_schema_should_translate_key( 'postalCode', 'address.postalCode', array( 'address', '!address.postalCode' ), true ),
+	'S3-1: ! exclusion rule overrides inherited subtree translation'
+);
+frl_test_same(
+	true,
+	frl_schema_should_translate_key( 'addressLocality', 'address.addressLocality', array( 'address', '!address.postalCode' ), true ),
+	'S3-1: non-excluded descendant still inherits subtree translation'
+);
 
 frl_test_done();
