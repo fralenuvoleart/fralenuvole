@@ -64,18 +64,16 @@ function frl_wsf_clear_channel_tracking_errors( mixed $field_error_action_array,
 		$fields_map = $config['fields_map'] ?? array();
 		foreach ( $fields_map as $key => $field_id ) {
 			// Clear validation errors for all channel tracking fields (cookie + live).
-			$is_channel_field = false;
-			if ( ! empty( $all_ct_keys ) ) {
-				foreach ( $all_ct_keys as $ct_key ) {
-					// Match 'Channel <key>' plus unprefixed 'Reference ID' and 'Language'.
-					if ( strcasecmp( $key, 'Channel ' . $ct_key ) === 0 || strcasecmp( $key, 'Reference ID' ) === 0 || strcasecmp( $key, 'Language' ) === 0 ) {
-						$is_channel_field = true;
-						break;
+			$is_channel_field = strcasecmp( $key, 'Reference ID' ) === 0 || strcasecmp( $key, 'Language' ) === 0;
+			if ( ! $is_channel_field ) {
+				if ( ! empty( $all_ct_keys ) ) {
+					foreach ( $all_ct_keys as $ct_key ) {
+						if ( strcasecmp( $key, 'Channel ' . $ct_key ) === 0 ) {
+							$is_channel_field = true;
+							break;
+						}
 					}
-				}
-			} else {
-				// Fallback if CT_ATTR_KEYS/CT_LIVE_KEYS are not defined
-				if ( str_starts_with( $key, 'Channel ' ) || $key === 'Reference ID' || $key === 'Language' ) {
+				} elseif ( str_starts_with( $key, 'Channel ' ) ) {
 					$is_channel_field = true;
 				}
 			}

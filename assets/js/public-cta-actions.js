@@ -60,7 +60,9 @@
         
         var cookieData = options.cookieData || {};
         var isRetry = !!options.cookieData;
-        var cookieKeys = ['source', 'medium', 'campaign', 'term', 'content', 'gclid', 'fbclid', 'landing', 'reference_id'];
+        var cookieKeys = Array.isArray(CONFIG.keys) && CONFIG.keys.length
+            ? CONFIG.keys
+            : ['source', 'medium', 'campaign', 'term', 'content', 'gclid', 'fbclid', 'landing', 'reference_id'];
         
         for (var i = 0; i < cookieKeys.length; i++) {
             var key = cookieKeys[i];
@@ -135,10 +137,9 @@
     function attachCtaHandlers() {
         if (!Array.isArray(CONFIG.ctaActions) || !CONFIG.ctaActions.length) return;
 
-        var referenceId = getCookie('reference_id');
+        var referenceId = getCookie('reference_id') || '';
         function bindCtaHandler(element, actionConfig) {
-            var initialRef = getCookie('reference_id') || referenceId || '';
-            var initialUrl = buildCtaUrl(actionConfig, initialRef);
+            var initialUrl = buildCtaUrl(actionConfig, referenceId);
             if (initialUrl) {
                 element.setAttribute('data-cta-url', initialUrl);
             }

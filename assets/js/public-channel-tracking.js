@@ -158,7 +158,7 @@
         }
 
         if (!getCookie('reference_id')) {
-            var refIdLength = CONFIG.referenceIdLength || 10;
+            var refIdLength = parseInt(CONFIG.referenceIdLength, 10) || 8;
             setCookie('reference_id', generateReferenceId(refIdLength));
         }
     }
@@ -205,12 +205,14 @@
         var cookieString = document.cookie; // Cache document.cookie string once
         var keys = Array.isArray(CONFIG.keys) && CONFIG.keys.length
             ? CONFIG.keys
-            : ['source', 'medium', 'campaign', 'term', 'content', 'gclid', 'fbclid', 'landing'];
+            : ['source', 'medium', 'campaign', 'term', 'content', 'gclid', 'fbclid', 'landing', 'reference_id'];
         var defaults = { 'source': '(direct)', 'medium': '(none)' };
 
         for (var i = 0; i < keys.length; i++) {
             var key = keys[i];
             var value = getCookie(key, cookieString) || (defaults[key] || '');
+            // Preserve form-generated fallback reference_id when cookies are blocked.
+            if (key === 'reference_id' && !value) continue;
             setFieldElementsValue(CONFIG.fieldPrefix + key, value);
         }
 

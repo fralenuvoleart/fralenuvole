@@ -183,7 +183,8 @@ function makeElement(attrs) {
 	};
 }
 
-function runPage(lang, initialCookies, failFetch, storedQueue) {
+function runPage(lang, initialCookies, failFetch, storedQueue, opts) {
+	opts = opts || {};
 	const cookies = Object.assign({}, initialCookies);
 	const cookiesWritten = [];
 	const openedUrls = [];
@@ -192,6 +193,7 @@ function runPage(lang, initialCookies, failFetch, storedQueue) {
 	if (storedQueue) localStorageMap.frl_cta_queue = JSON.stringify(storedQueue);
 
 	const langInput = makeElement({ 'data-name': 'channel_language', value: lang === '' ? 'SERVER_DEFAULT' : '' });
+	const refInput = makeElement({ 'data-name': 'channel_reference_id', value: 'FALLBK88' });
 	const sourceInput = makeElement({ 'data-name': 'channel_source', value: '' });
 	const waBtn = makeElement({ 'data-action': 'whatsapp' });
 	const tgBtn = makeElement({ 'data-action': 'telegram' });
@@ -201,9 +203,11 @@ function runPage(lang, initialCookies, failFetch, storedQueue) {
 		referrer: '',
 		body: {},
 		get cookie() {
+			if (opts.blockCookies) return '';
 			return Object.keys(cookies).map(k => k + '=' + encodeURIComponent(cookies[k])).join('; ');
 		},
 		set cookie(str) {
+			if (opts.blockCookies) return;
 			const pair = str.split(';')[0];
 			const eq = pair.indexOf('=');
 			const k = pair.slice(0, eq).trim();
@@ -213,6 +217,7 @@ function runPage(lang, initialCookies, failFetch, storedQueue) {
 		},
 		querySelectorAll(sel) {
 			if (sel === '[data-name="channel_language"]') return [langInput];
+			if (sel === '[data-name="channel_reference_id"]') return [refInput];
 			if (sel === '[data-name="channel_source"]') return [sourceInput];
 			if (sel === '[data-action="whatsapp"]') return [waBtn];
 			if (sel === '[data-action="telegram"]') return [tgBtn];
@@ -243,7 +248,7 @@ function runPage(lang, initialCookies, failFetch, storedQueue) {
 			keys: ['source', 'medium', 'campaign', 'term', 'content', 'gclid', 'fbclid', 'landing', 'reference_id'],
 			liveKeys: ['language'],
 			language: lang,
-			referenceIdLength: 8,
+			referenceIdLength: opts.omitRefLen ? undefined : '8',
 			ajaxUrl: 'https://pbservices.ge/wp-admin/admin-ajax.php',
 			ctaActions: [
 				{
@@ -283,7 +288,22 @@ function runPage(lang, initialCookies, failFetch, storedQueue) {
 	vm.runInNewContext(trackingSrc, sandbox);
 	vm.runInNewContext(ctaSrc, sandbox);
 
-	return { cookies, cookiesWritten, langInput, sourceInput, waBtn, tgBtn, openedUrls, fetchCalls, localStorageMap };
+	return { cookies, cookiesWritten, langInput, refInput, sourceInput, waBtn, tgBtn, openedUrls, fetchCalls, localStorageMap };
+}
+
+// Fresh visitor with omitted referenceIdLength still generates an 8-char reference_id and populates channel_reference_id.
+const fresh = runPage('EN', {}, false, null, { omitRefLen: true });
+if (!/^[A-Z0-9]{8}$/.test(fresh.cookies._channel_reference_id || '')) {
+	throw new Error('Expected 8-char generated reference_id, got ' + fresh.cookies._channel_reference_id);
+}
+if (fresh.refInput.value !== fresh.cookies._channel_reference_id) {
+	throw new Error('channel_reference_id did not match generated cookie');
+}
+
+// Blocked cookies must preserve form-generated 8-char fallback reference_id instead of blanking it.
+const blocked = runPage('EN', {}, false, null, { blockCookies: true });
+if (blocked.refInput.value !== 'FALLBK88') {
+	throw new Error('Blocked cookies overwrote fallback channel_reference_id: ' + blocked.refInput.value);
 }
 
 // Stale _channel_language cookie must NEVER override live page language, and language must NEVER be written to cookies.
