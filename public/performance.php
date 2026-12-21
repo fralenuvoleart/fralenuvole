@@ -238,13 +238,11 @@ function frl_preload_featured_image() {
 					'mobile'  => null,
 				);
 			}
-			$extension = frl_resolve_featured_image_extension( $thumbnail_id );
-
 			$desktop = $responsive
-				? frl_build_responsive_featured_image_preload( $thumbnail_id, $extension, $image_size )
-				: frl_build_single_featured_image_preload( $thumbnail_id, $image_size, $extension );
+				? frl_build_responsive_featured_image_preload( $thumbnail_id, $image_size )
+				: frl_build_single_featured_image_preload( $thumbnail_id, $image_size );
 
-			$mobile = $mobile_size !== '' ? frl_build_single_featured_image_preload( $thumbnail_id, $mobile_size, $extension ) : null;
+			$mobile = $mobile_size !== '' ? frl_build_single_featured_image_preload( $thumbnail_id, $mobile_size ) : null;
 
 			return array(
 				'desktop' => $desktop,
@@ -299,15 +297,14 @@ function frl_output_preload_link( array $preload_data, string $media = '', strin
 }
 
 /**
- * Build responsive imagesrcset from attachment metadata. Skips sizes where the format variant doesn't exist on disk.
+ * Build responsive imagesrcset from attachment metadata, resolving next-gen formats per size.
  *
  * @param int    $thumbnail_id Attachment ID.
- * @param string $extension    File extension (e.g., '.avif'), empty for original format.
  * @param string $upload_dir   Upload base directory.
  * @param string $upload_url   Upload base URL.
  * @return string Srcset string, or empty on failure.
  */
-function frl_build_featured_image_srcset( int $thumbnail_id, string $extension, string $upload_dir, string $upload_url ): string {
+function frl_build_featured_image_srcset( int $thumbnail_id, string $upload_dir, string $upload_url ): string {
 	$metadata = wp_get_attachment_metadata( $thumbnail_id );
 	if ( ! $metadata || empty( $metadata['file'] ) ) {
 		return '';
@@ -320,8 +317,9 @@ function frl_build_featured_image_srcset( int $thumbnail_id, string $extension, 
 	// Include full-size original
 	$full_file  = $upload_dir . '/' . $metadata['file'];
 	$full_width = $metadata['width'] ?? 0;
-	if ( $full_width && ( ! $extension || file_exists( $full_file . $extension ) ) ) {
-		$entries[ $full_width ] = $upload_url . '/' . $metadata['file'] . $extension;
+	if ( $full_width ) {
+		$full_ext                     = frl_resolve_image_variant_extension( $full_file );
+		$entries[ (int) $full_width ] = $upload_url . '/' . $metadata['file'] . $full_ext;
 	}
 
 	// Include intermediate sizes
@@ -330,11 +328,9 @@ function frl_build_featured_image_srcset( int $thumbnail_id, string $extension, 
 		if ( empty( $size_data['file'] ) || empty( $size_data['width'] ) ) {
 			continue;
 		}
-		$sized_path = $upload_dir . '/' . $dirname . $size_data['file'];
-		if ( $extension && ! file_exists( $sized_path . $extension ) ) {
-			continue; // Format variant doesn't exist for this size, skip it
-		}
-		$entries[ (int) $size_data['width'] ] = $upload_url . '/' . $dirname . $size_data['file'] . $extension;
+		$sized_path                           = $upload_dir . '/' . $dirname . $size_data['file'];
+		$sized_ext                            = frl_resolve_image_variant_extension( $sized_path );
+		$entries[ (int) $size_data['width'] ] = $upload_url . '/' . $dirname . $size_data['file'] . $sized_ext;
 	}
 
 	if ( empty( $entries ) ) {
@@ -352,6 +348,21 @@ function frl_build_featured_image_srcset( int $thumbnail_id, string $extension, 
 }
 
 /**
+ * Resolve the first available next-gen format variant for a given file path, else ''.
+ *
+ * @param string $file_path Absolute file path without next-gen extension.
+ * @return string Extension (e.g. '.avif') or '' if no candidate variant exists.
+ */
+function frl_resolve_image_variant_extension( string $file_path ): string {
+	foreach ( FRL_PRELOAD_IMAGE_EXT_CANDIDATES as $candidate ) {
+		if ( file_exists( $file_path . $candidate ) ) {
+			return $candidate;
+		}
+	}
+	return '';
+}
+
+/**
  * Resolve the first available next-gen format variant for an attachment's original file, else ''.
  *
  * @param int $thumbnail_id Attachment ID.
@@ -362,12 +373,7 @@ function frl_resolve_featured_image_extension( int $thumbnail_id ): string {
 	if ( ! $original_path ) {
 		return '';
 	}
-	foreach ( FRL_PRELOAD_IMAGE_EXT_CANDIDATES as $candidate ) {
-		if ( file_exists( $original_path . $candidate ) ) {
-			return $candidate;
-		}
-	}
-	return '';
+	return frl_resolve_image_variant_extension( $original_path );
 }
 
 /**
@@ -376,40 +382,34 @@ function frl_resolve_featured_image_extension( int $thumbnail_id ): string {
  *
  * @param int    $thumbnail_id Attachment ID.
  * @param string $size         WP image size name.
- * @param string $extension    File extension to prefer, empty for original format.
  * @return array{href: string}|null
  */
-function frl_build_single_featured_image_preload( int $thumbnail_id, string $size, string $extension ): ?array {
+function frl_build_single_featured_image_preload( int $thumbnail_id, string $size ): ?array {
 	$img_src = wp_get_attachment_image_src( $thumbnail_id, $size );
 	if ( ! $img_src || empty( $img_src[0] ) ) {
 		return null;
 	}
 
-	$url = $img_src[0];
+	$url      = $img_src[0];
+	$metadata = wp_get_attachment_metadata( $thumbnail_id );
+	$sizes    = ( is_array( $metadata ) && ! empty( $metadata['sizes'] ) ) ? $metadata['sizes'] : array();
 
-	// Apply extension if configured and a variant exists for this specific size
-	if ( ! empty( $extension ) ) {
+	if ( isset( $sizes[ $size ] ) && ! empty( $metadata['file'] ) && ! empty( $sizes[ $size ]['file'] ) ) {
+		$upload_dir  = wp_upload_dir();
+		$raw_dir     = dirname( $metadata['file'] );
+		$dirname     = ( '.' === $raw_dir || '' === $raw_dir ) ? '' : trailingslashit( $raw_dir );
+		$sized_path  = $upload_dir['basedir'] . '/' . $dirname . $sizes[ $size ]['file'];
+		$variant_ext = frl_resolve_image_variant_extension( $sized_path );
+		if ( '' !== $variant_ext ) {
+			$url = $upload_dir['baseurl'] . '/' . $dirname . $sizes[ $size ]['file'] . $variant_ext;
+		}
+	} else {
+		// Size resolved to full/original — check original file path.
 		$original_path = get_attached_file( $thumbnail_id );
-		if ( $original_path && file_exists( $original_path . $extension ) ) {
-			$metadata = wp_get_attachment_metadata( $thumbnail_id );
-			if ( $metadata && ! empty( $metadata['file'] ) ) {
-				$upload_dir = wp_upload_dir();
-				$raw_dir    = dirname( $metadata['file'] );
-				$dirname    = ( '.' === $raw_dir || '' === $raw_dir ) ? '' : trailingslashit( $raw_dir );
-				$sizes      = $metadata['sizes'] ?? array();
-
-				if ( isset( $sizes[ $size ] ) ) {
-					$variant_path = $upload_dir['basedir'] . '/' . $dirname . $sizes[ $size ]['file'] . $extension;
-					if ( file_exists( $variant_path ) ) {
-						$url = $upload_dir['baseurl'] . '/' . $dirname . $sizes[ $size ]['file'] . $extension;
-					}
-				} else {
-					// Size resolved to full/original — use original file path
-					$variant_path = $original_path . $extension;
-					if ( file_exists( $variant_path ) ) {
-						$url = wp_get_attachment_url( $thumbnail_id ) . $extension;
-					}
-				}
+		if ( $original_path ) {
+			$variant_ext = frl_resolve_image_variant_extension( $original_path );
+			if ( '' !== $variant_ext ) {
+				$url = wp_get_attachment_url( $thumbnail_id ) . $variant_ext;
 			}
 		}
 	}
@@ -421,15 +421,13 @@ function frl_build_single_featured_image_preload( int $thumbnail_id, string $siz
  * Build responsive (imagesrcset/imagesizes) featured-image preload data.
  *
  * @param int    $thumbnail_id Attachment ID.
- * @param string $extension    File extension to prefer, empty for original format.
  * @param string $image_size   WP image size name for the `sizes` attribute.
  * @return array{srcset: string, sizes: string}|null
  */
-function frl_build_responsive_featured_image_preload( int $thumbnail_id, string $extension, string $image_size ): ?array {
+function frl_build_responsive_featured_image_preload( int $thumbnail_id, string $image_size ): ?array {
 	$upload_dir = wp_upload_dir();
 	$srcset     = frl_build_featured_image_srcset(
 		$thumbnail_id,
-		$extension,
 		$upload_dir['basedir'],
 		$upload_dir['baseurl']
 	);
