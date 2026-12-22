@@ -41,7 +41,7 @@ const FRL_CTA_TEMPLATES = array(
 		array(
 			'action_id' => 'whatsapp',
 			'url'       => 'https://wa.me/995511290408?text={template}',
-			'template'  => "Support number: PIN-{reference_id}-PBS (please do not delete)\r\n---\r\nHello, please type your message below.{br}{br}",
+			'template'  => "Support number: PIN-{language}-{reference_id}-PBS (please do not delete)\r\n---\r\nHello, please type your message below.{br}{br}",
 		),
 		array(
 			'action_id' => 'telegram',
@@ -52,7 +52,7 @@ const FRL_CTA_TEMPLATES = array(
 			'action_id' => 'email',
 			'url'       => 'mailto:info@pbservices.ge?subject={subject}&body={template}',
 			'subject'   => 'PB Property Enquiry',
-			'template'  => "Hello,\r\nI'd like to enquire about your services.\r\n\r\n\r\n---\r\nSupport number: PIN-{reference_id}-PBS",
+			'template'  => "Hello,\r\nI'd like to enquire about your services.\r\n\r\n\r\n---\r\nSupport number: PIN-{language}-{reference_id}-PBS",
 		),
 	),
 );
