@@ -192,8 +192,8 @@ return array(
 			'btn_url'   => 'close-business-georgia',
 			'links'     => array(
 				array(
-					'label' => 'Accounting Services',
-					'url'   => 'accounting-services-georgia',
+					'label' => 'Accounting Recovery',
+					'url'   => 'accounting-recovery-audit-georgia',
 				),
 				array(
 					'label' => 'Legal Services',
