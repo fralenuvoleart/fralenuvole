@@ -185,5 +185,21 @@ return array(
 				),
 			),
 		),
+		'close-business'       => array(
+			'title'     => 'Closing a company or IE in Georgia?',
+			'text'      => 'Our Tbilisi legal and accounting team handles final Revenue Service filings, tax clearances, and Public Registry liquidation remotely.',
+			'btn_label' => 'Explore Business Closure Service',
+			'btn_url'   => 'close-business-georgia',
+			'links'     => array(
+				array(
+					'label' => 'Accounting Services',
+					'url'   => 'accounting-services-georgia',
+				),
+				array(
+					'label' => 'Legal Services',
+					'url'   => 'legal-services-georgia',
+				),
+			),
+		),
 	),
 );

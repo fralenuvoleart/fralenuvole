@@ -279,9 +279,11 @@ add_shortcode(
 $render_unfilled = frl_post_cta_render( '[wp_reusable_render id="300"]', '', array(), true );
 frl_test_same( '', $render_unfilled, 'hides block when placeholders exist but no topic config is present' );
 
-// 7e. PBS environment config includes hr-outsourcing cluster linking to hr-outsourcing-georgia.
+// 7e. PBS environment config includes hr-outsourcing and close-business clusters.
 $pbs_cta_config = require dirname( __DIR__, 2 ) . '/config/environment/post-cta/pbs.php';
 frl_test_ok( isset( $pbs_cta_config['clusters']['hr-outsourcing'] ), 'PBS post-cta config defines hr-outsourcing cluster' );
 frl_test_same( 'hr-outsourcing-georgia', $pbs_cta_config['clusters']['hr-outsourcing']['btn_url'] ?? '', 'hr-outsourcing cluster links to hr-outsourcing-georgia' );
+frl_test_ok( isset( $pbs_cta_config['clusters']['close-business'] ), 'PBS post-cta config defines close-business cluster' );
+frl_test_same( 'close-business-georgia', $pbs_cta_config['clusters']['close-business']['btn_url'] ?? '', 'close-business cluster links to close-business-georgia' );
 
 frl_test_done();
