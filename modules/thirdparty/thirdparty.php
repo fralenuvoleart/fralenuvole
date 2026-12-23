@@ -10,6 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+require_once __DIR__ . '/config-constants-thirdparty.php';
 require_once __DIR__ . '/importmap-polyfill/importmap-polyfill.php';
 
 add_action( 'wp_enqueue_scripts', 'frl_thirdparty_public_scripts', FRL_THEMEKIT_STYLE_PRIORITY['modules'], 1 );
@@ -17,6 +18,11 @@ add_action( 'wp_enqueue_scripts', 'frl_thirdparty_public_scripts', FRL_THEMEKIT_
 add_action( 'admin_enqueue_scripts', 'frl_thirdparty_admin_scripts', 0, 0 );
 
 add_action( 'wp_print_scripts', 'frl_thirdparty_dequeue_acpt_conditional_rules', 100, 0 );
+
+foreach ( array_keys( FRL_ACPT_UNTRANSLATED_OPTIONS ) as $frl_acpt_meta_key ) {
+	add_filter( 'sanitize_post_meta_' . $frl_acpt_meta_key, 'frl_thirdparty_acpt_option_to_english', 10, 2 );
+}
+unset( $frl_acpt_meta_key );
 
 add_filter( 'emr/feature/background', '__return_false', 10, 0 );
 
@@ -144,6 +150,55 @@ function frl_thirdparty_dequeue_acpt_conditional_rules(): void {
 
 	wp_dequeue_script( 'ACPTConditionalRules' );
 	wp_dequeue_script( 'ACPTConditionalRules-run' );
+}
+
+/**
+ * Keep configured ACPT option meta values in canonical English when Polylang translates them.
+ *
+ * @param mixed  $value    Meta value being saved.
+ * @param string $meta_key Post meta key (`<box>_<field>`).
+ * @return mixed
+ */
+function frl_thirdparty_acpt_option_to_english( $value, string $meta_key ) {
+	if (
+		! is_string( $value )
+		|| '' === $value
+		|| ! isset( FRL_ACPT_UNTRANSLATED_OPTIONS[ $meta_key ] )
+		|| ! function_exists( 'acpt_get_field_options' )
+		|| ! function_exists( 'pll_translate_string' )
+	) {
+		return $value;
+	}
+
+	static $options = array();
+	if ( ! isset( $options[ $meta_key ] ) ) {
+		list( $box, $field ) = FRL_ACPT_UNTRANSLATED_OPTIONS[ $meta_key ];
+		/** @disregard P1010 Undefined function */
+		$options[ $meta_key ] = array_column( acpt_get_field_options( $box, $field ), 'value' );
+	}
+
+	if ( ! $options[ $meta_key ] || in_array( $value, $options[ $meta_key ], true ) ) {
+		return $value;
+	}
+
+	foreach ( frl_get_active_languages() as $lang ) {
+		foreach ( $options[ $meta_key ] as $english ) {
+			/** @disregard P1010 Undefined function */
+			if ( pll_translate_string( $english, $lang ) === $value ) {
+				return $english;
+			}
+		}
+	}
+
+	frl_log(
+		'ACPT {meta_key}: no English option value for "{value}"',
+		array(
+			'meta_key' => $meta_key,
+			'value'    => $value,
+		),
+		false
+	);
+	return $value;
 }
 
 /**

@@ -203,4 +203,56 @@ frl_test_ok(
 	'L1: dead LOCK_TTL, frl_daily_cache_cleanup, and duplicate Autoptimize filter removed'
 );
 
+// --- ACPT untranslated option meta sanitizer ---
+$acpt_service_type_key            = 'service-settings_service-type';
+$acpt_service_type_hook           = 'sanitize_post_meta_' . $acpt_service_type_key;
+$GLOBALS['frl_test']['languages'] = array( 'en', 'ru', 'ar' );
+$GLOBALS['frl_test']['logs']      = array();
+$GLOBALS['frl_test_acpt_calls']   = 0;
+
+// Safe pass-through before ACPT / Polylang helpers exist.
+frl_test_same(
+	'Компания',
+	apply_filters( $acpt_service_type_hook, 'Компания', $acpt_service_type_key, 'post' ),
+	'ACPT option sanitizer returns value untouched when ACPT/Polylang functions are absent'
+);
+
+$GLOBALS['frl_test_pll_translations'] = array(
+	'ru' => array(
+		'Company'    => 'Компания',
+		'Accounting' => 'Бухгалтерия',
+	),
+	'ar' => array(
+		'Company' => 'شركة',
+	),
+);
+
+if ( ! function_exists( 'pll_translate_string' ) ) {
+	function pll_translate_string( $text, $lang ) {
+		return $GLOBALS['frl_test_pll_translations'][ $lang ][ $text ] ?? $text;
+	}
+}
+if ( ! function_exists( 'acpt_get_field_options' ) ) {
+	function acpt_get_field_options( string $box_name, string $field_name ): array {
+		++$GLOBALS['frl_test_acpt_calls'];
+		if ( 'service-settings' !== $box_name || 'service-type' !== $field_name ) {
+			return array();
+		}
+		return array(
+			array( 'value' => 'Company' ),
+			array( 'value' => 'Accounting' ),
+			array( 'value' => 'Tax' ),
+		);
+	}
+}
+
+frl_test_same( 'Company', apply_filters( $acpt_service_type_hook, 'Компания', $acpt_service_type_key, 'post' ), 'ACPT sanitizer maps RU value back to English' );
+frl_test_same( 'Company', apply_filters( $acpt_service_type_hook, 'شركة', $acpt_service_type_key, 'post' ), 'ACPT sanitizer maps AR value back to English' );
+frl_test_same( 'Accounting', apply_filters( $acpt_service_type_hook, 'Accounting', $acpt_service_type_key, 'post' ), 'ACPT sanitizer leaves English value unchanged' );
+frl_test_same( '', apply_filters( $acpt_service_type_hook, '', $acpt_service_type_key, 'post' ), 'ACPT sanitizer leaves empty string unchanged' );
+frl_test_same( 0, count( $GLOBALS['frl_test']['logs'] ), 'ACPT sanitizer does not log on valid or translated values' );
+frl_test_same( 1, $GLOBALS['frl_test_acpt_calls'], 'ACPT sanitizer caches field options per meta key' );
+frl_test_same( 'Unknown', apply_filters( $acpt_service_type_hook, 'Unknown', $acpt_service_type_key, 'post' ), 'ACPT sanitizer leaves unknown value unchanged' );
+frl_test_same( 1, count( $GLOBALS['frl_test']['logs'] ), 'ACPT sanitizer logs unknown value via frl_log' );
+
 frl_test_done();
