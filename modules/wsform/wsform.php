@@ -68,6 +68,25 @@ add_filter(
 );
 
 /**
+ * Map WS Form's legacy `separateDialCode` option to `showSelectedDialCode`
+ * expected by bundled intl-tel-input 19.2.19.
+ */
+add_action(
+	'wp_print_footer_scripts',
+	function () {
+		if ( ! wp_script_is( 'ws-form-external-intl-tel-input', 'enqueued' ) ) {
+			return;
+		}
+		wp_add_inline_script(
+			'ws-form-external-intl-tel-input',
+			'(function(){if(typeof window.intlTelInput!=="function"||window.intlTelInput._frlPatched)return;var o=window.intlTelInput;var w=function(i,c){if(c&&c.separateDialCode&&typeof c.showSelectedDialCode==="undefined"){c.showSelectedDialCode=true;}return o.call(this,i,c);};Object.assign(w,o);w._frlPatched=true;window.intlTelInput=w;})();',
+			'after'
+		);
+	},
+	1
+);
+
+/**
  * Initialize WS Form additional features
  */
 function frl_wsf_init() {
