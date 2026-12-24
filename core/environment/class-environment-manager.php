@@ -414,7 +414,14 @@ class Frl_Environment_Manager {
 
 		$env_link = '';
 		if ( ! empty( $config['counterpart'] ) && isset( FRL_ENV_MAP[ $config['counterpart'] ] ) ) {
-			$env_link = 'https://' . $config['counterpart'];
+			$counterpart_base = 'https://' . $config['counterpart'];
+			if ( is_admin() ) {
+				$env_link = $counterpart_base . '/wp-admin/';
+			} else {
+				$request_uri = isset( $_SERVER['REQUEST_URI'] ) && '' !== $_SERVER['REQUEST_URI'] ? (string) $_SERVER['REQUEST_URI'] : '/';
+				$path        = 0 === strpos( $request_uri, '/' ) ? $request_uri : '/' . $request_uri;
+				$env_link    = $counterpart_base . $path;
+			}
 		}
 
 		// Get search engine indexing status
@@ -441,12 +448,12 @@ class Frl_Environment_Manager {
 
 	/**
 	 * Add environment domain submenus under the frl-server switcher button.
-	 * Builds child nodes for every env domain except the current host and its
-	 * direct counterpart (already reachable via the button's own href).
+	 * Builds child nodes for the direct counterpart homepage and every other
+	 * env domain except the current host.
 	 * Results are cached per user and per current domain.
 	 *
 	 * @param WP_Admin_Bar $wp_admin_bar The admin bar instance.
-	 * @param string $current_domain The current request host.
+	 * @param string       $current_domain The current request host.
 	 * @return void
 	 */
 	private static function add_environment_switcher_submenus( $wp_admin_bar, $current_domain ) {
@@ -477,6 +484,20 @@ class Frl_Environment_Manager {
 				}
 
 				$nodes = array();
+
+				// If counterpart exists, add its homepage as the first dropdown shortcut.
+				if ( ! empty( $counterpart ) && isset( FRL_ENV_MAP[ $counterpart ] ) ) {
+					if ( frl_has_access( 'superadmin' ) || ! str_contains( $counterpart, FRL_NAME ) ) {
+						$nodes[] = array(
+							'id'     => FRL_PREFIX . '-menu-child-environment-counterpart',
+							'title'  => ucfirst( $counterpart ) . ' (Home)',
+							'href'   => 'https://' . $counterpart,
+							'parent' => FRL_PREFIX . '-server',
+							'meta'   => array( 'target' => '_blank' ),
+						);
+					}
+				}
+
 				foreach ( $links as $key => $domain ) {
 					if ( ! frl_has_access( 'superadmin' ) && str_contains( $domain, FRL_NAME ) ) {
 						continue;

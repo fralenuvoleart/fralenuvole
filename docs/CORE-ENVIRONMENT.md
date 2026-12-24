@@ -191,7 +191,7 @@ The lists are read from the DB option only (no cache copy). Reset via admin acti
 
 ## Admin Bar Switcher
 
-Added at `admin_bar_menu` priority 9999. Shows current environment (`prod`/`staging`), color-coded (green/yellow), with search engine indexing status. Links to counterpart domain. Lists sibling domains (staging hidden for non-admins, author domain hidden for non-superadmins). Results cached per user in `admin` cache group.
+Added at `admin_bar_menu` priority 9999. Shows current environment (`prod`/`staging`), color-coded (green/yellow), with search engine indexing status. Root button links to the counterpart domain preserving the current page URI on frontend requests (`REQUEST_URI`), or to `/wp-admin/` during admin requests. The dropdown lists the direct counterpart homepage shortcut as the first child item (`<Counterpart> (Home)`), followed by sibling domains (staging hidden for non-admins, author domain hidden for non-superadmins). Submenu nodes are cached per user in `admin` cache group.
 
 ## Cache Interaction
 

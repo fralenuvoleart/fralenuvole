@@ -18,12 +18,40 @@ $GLOBALS['frl_test_has_access']       = false;
 $GLOBALS['frl_test_logs']             = array();
 $GLOBALS['frl_test_next_scheduled']   = false;
 $GLOBALS['frl_test_scheduled_events'] = array();
+$GLOBALS['frl_test_is_admin']         = false;
+
+if ( ! defined( 'FRL_PREFIX' ) ) {
+	define( 'FRL_PREFIX', 'frl' );
+}
+if ( ! defined( 'FRL_NAME' ) ) {
+	define( 'FRL_NAME', 'fralenuvole' );
+}
+if ( ! defined( 'FRL_DIR_PATH' ) ) {
+	define( 'FRL_DIR_PATH', '/tmp/' );
+}
+if ( ! defined( 'FRL_ENV_CACHE_GROUP' ) ) {
+	define( 'FRL_ENV_CACHE_GROUP', 'environment' );
+}
+if ( ! defined( 'FRL_ENV_CACHE_KEY' ) ) {
+	define( 'FRL_ENV_CACHE_KEY', 'env_key' );
+}
+if ( ! defined( 'FRL_IGNORE_PLUGINS_KEY' ) ) {
+	define( 'FRL_IGNORE_PLUGINS_KEY', 'ignore_plugins' );
+}
+if ( ! defined( 'FRL_IGNORE_OPTIONS_KEY' ) ) {
+	define( 'FRL_IGNORE_OPTIONS_KEY', 'ignore_options' );
+}
+if ( ! defined( 'FRL_ENV_FILES_PATH' ) ) {
+	define( 'FRL_ENV_FILES_PATH', 'env_files' );
+}
 
 if ( ! defined( 'FRL_ENV_MAP' ) ) {
 	define(
 		'FRL_ENV_MAP',
 		array(
-			'pbservices.ge' => 'FRL_ENV_PBS_PRODUCTION',
+			'pbservices.ge'                         => 'FRL_ENV_PBS_PRODUCTION',
+			'stg-pbservicesge-staging.kinsta.cloud' => 'FRL_ENV_PBS_STAGING',
+			'pbproperty.ge'                         => 'FRL_ENV_PBP_PRODUCTION',
 		)
 	);
 }
@@ -40,8 +68,9 @@ if ( ! defined( 'FRL_ENV_PBS_PRODUCTION' ) ) {
 	define(
 		'FRL_ENV_PBS_PRODUCTION',
 		array(
-			'type'     => 'production',
-			'currency' => array(
+			'type'        => 'production',
+			'counterpart' => 'stg-pbservicesge-staging.kinsta.cloud',
+			'currency'    => array(
 				'source'   => 'nbg',
 				'fallback' => array(
 					'EUR' => 3.0,
@@ -52,11 +81,23 @@ if ( ! defined( 'FRL_ENV_PBS_PRODUCTION' ) ) {
 		)
 	);
 }
-
-if ( ! class_exists( 'Frl_Environment_Manager' ) ) {
-	class Frl_Environment_Manager {
-		const CACHE_GROUP = 'environment';
-	}
+if ( ! defined( 'FRL_ENV_PBS_STAGING' ) ) {
+	define(
+		'FRL_ENV_PBS_STAGING',
+		array(
+			'type'        => 'staging',
+			'counterpart' => 'pbservices.ge',
+		)
+	);
+}
+if ( ! defined( 'FRL_ENV_PBP_PRODUCTION' ) ) {
+	define(
+		'FRL_ENV_PBP_PRODUCTION',
+		array(
+			'type'        => 'production',
+			'counterpart' => 'stg-pbproperty-staging.kinsta.cloud',
+		)
+	);
 }
 
 function frl_normalize_host( string $host ): string {
@@ -119,7 +160,31 @@ function wp_schedule_event( $timestamp, $recurrence, $hook ): bool {
 	return true;
 }
 
+function get_option( $name, $default_value = false ) {
+	unset( $name, $default_value );
+	return 1;
+}
+
+function is_admin(): bool {
+	return (bool) ( $GLOBALS['frl_test_is_admin'] ?? false );
+}
+
+function frl_get_current_user() {
+	return (object) array( 'ID' => 1 );
+}
+
+function frl_filter_staging_domains( array $domains ): array {
+	return $domains;
+}
+
+function frl_filter_array_by_substring( array $arr, string $sub ): array {
+	unset( $sub );
+	return $arr;
+}
+
+require_once dirname( __DIR__, 2 ) . '/core/environment/trait-environment-host-normalizer.php';
 require_once dirname( __DIR__, 2 ) . '/core/environment/class-environment-config.php';
+require_once dirname( __DIR__, 2 ) . '/core/environment/class-environment-manager.php';
 require_once dirname( __DIR__, 2 ) . '/includes/helpers/functions-currency.php';
 
 // 1. Public request on unmapped Kinsta temp domain: logs without emailing.
@@ -163,5 +228,66 @@ frl_test_same( 0, count( $GLOBALS['frl_test_logs'] ), 'Mapped domain schedules c
 frl_test_same( 1, count( $GLOBALS['frl_test_scheduled_events'] ), 'Unscheduled nbg domain schedules daily currency cron' );
 frl_test_same( FRL_CURRENCY_CRON_HOOK, $GLOBALS['frl_test_scheduled_events'][0]['hook'], 'Scheduled hook matches FRL_CURRENCY_CRON_HOOK' );
 frl_test_same( 'daily', $GLOBALS['frl_test_scheduled_events'][0]['recurrence'], 'Scheduled recurrence is daily' );
+
+// 5. Admin bar environment switcher: frontend links preserve current URI.
+class Mock_WP_Admin_Bar {
+	public $nodes = array();
+	public function add_menu( $node ) {
+		$this->nodes[ $node['id'] ] = $node;
+	}
+}
+
+$GLOBALS['frl_test_has_access'] = true;
+$GLOBALS['frl_test_is_admin']   = false;
+$_SERVER['HTTP_HOST']           = 'pbservices.ge';
+$_SERVER['REQUEST_URI']         = '/services/accounting-in-georgia/?ref=test';
+
+$bar_frontend = new Mock_WP_Admin_Bar();
+Frl_Environment_Manager::add_environment_switcher( $bar_frontend );
+frl_test_same(
+	'https://stg-pbservicesge-staging.kinsta.cloud/services/accounting-in-georgia/?ref=test',
+	$bar_frontend->nodes['frl-server']['href'] ?? '',
+	'Option A: frontend switcher link targets same path and query on counterpart'
+);
+frl_test_same(
+	'https://stg-pbservicesge-staging.kinsta.cloud',
+	$bar_frontend->nodes['frl-menu-child-environment-counterpart']['href'] ?? '',
+	'Option A: submenu includes counterpart homepage shortcut'
+);
+frl_test_same(
+	'Stg-pbservicesge-staging.kinsta.cloud (Home)',
+	$bar_frontend->nodes['frl-menu-child-environment-counterpart']['title'] ?? '',
+	'Option A: submenu counterpart title includes (Home)'
+);
+
+// 6. Admin bar environment switcher: admin requests target /wp-admin/ instead of brittle screen URI.
+$GLOBALS['frl_test_is_admin'] = true;
+$_SERVER['REQUEST_URI']       = '/wp-admin/post.php?post=12345&action=edit';
+
+$bar_admin = new Mock_WP_Admin_Bar();
+Frl_Environment_Manager::add_environment_switcher( $bar_admin );
+frl_test_same(
+	'https://stg-pbservicesge-staging.kinsta.cloud/wp-admin/',
+	$bar_admin->nodes['frl-server']['href'] ?? '',
+	'Option A: admin switcher link targets /wp-admin/ on counterpart'
+);
+
+// 7. Switching back from staging targets production with same URI on frontend.
+$GLOBALS['frl_test_is_admin'] = false;
+$_SERVER['HTTP_HOST']         = 'stg-pbservicesge-staging.kinsta.cloud';
+$_SERVER['REQUEST_URI']       = '/about/';
+
+$bar_staging = new Mock_WP_Admin_Bar();
+Frl_Environment_Manager::add_environment_switcher( $bar_staging );
+frl_test_same(
+	'https://pbservices.ge/about/',
+	$bar_staging->nodes['frl-server']['href'] ?? '',
+	'Option A: staging switcher link targets production with same path on frontend'
+);
+frl_test_same(
+	'https://pbservices.ge',
+	$bar_staging->nodes['frl-menu-child-environment-counterpart']['href'] ?? '',
+	'Option A: staging submenu includes production homepage shortcut'
+);
 
 frl_test_done();
