@@ -247,32 +247,41 @@ Frl_Environment_Manager::add_environment_switcher( $bar_frontend );
 frl_test_same(
 	'https://stg-pbservicesge-staging.kinsta.cloud/services/accounting-in-georgia/?ref=test',
 	$bar_frontend->nodes['frl-server']['href'] ?? '',
-	'Option A: frontend switcher link targets same path and query on counterpart'
+	'Frontend switcher link targets same path and query on counterpart'
 );
 frl_test_same(
-	'https://stg-pbservicesge-staging.kinsta.cloud',
-	$bar_frontend->nodes['frl-menu-child-environment-counterpart']['href'] ?? '',
-	'Option A: submenu includes counterpart homepage shortcut'
+	null,
+	$bar_frontend->nodes['frl-menu-child-environment-counterpart'] ?? null,
+	'Counterpart is excluded from dropdown (reachable via root button)'
 );
 frl_test_same(
-	'Stg-pbservicesge-staging.kinsta.cloud (Home)',
-	$bar_frontend->nodes['frl-menu-child-environment-counterpart']['title'] ?? '',
-	'Option A: submenu counterpart title includes (Home)'
+	'https://pbproperty.ge',
+	$bar_frontend->nodes['frl-menu-child-environment-2']['href'] ?? '',
+	'Dropdown lists other sibling domains'
 );
 
-// 6. Admin bar environment switcher: admin requests target /wp-admin/ instead of brittle screen URI.
+// 6. Admin bar environment switcher: admin requests preserve full admin URI with parity.
 $GLOBALS['frl_test_is_admin'] = true;
-$_SERVER['REQUEST_URI']       = '/wp-admin/post.php?post=12345&action=edit';
+$_SERVER['REQUEST_URI']       = '/wp-admin/post.php?post=43096&action=edit';
 
-$bar_admin = new Mock_WP_Admin_Bar();
-Frl_Environment_Manager::add_environment_switcher( $bar_admin );
+$bar_admin_post = new Mock_WP_Admin_Bar();
+Frl_Environment_Manager::add_environment_switcher( $bar_admin_post );
 frl_test_same(
-	'https://stg-pbservicesge-staging.kinsta.cloud/wp-admin/',
-	$bar_admin->nodes['frl-server']['href'] ?? '',
-	'Option A: admin switcher link targets /wp-admin/ on counterpart'
+	'https://stg-pbservicesge-staging.kinsta.cloud/wp-admin/post.php?post=43096&action=edit',
+	$bar_admin_post->nodes['frl-server']['href'] ?? '',
+	'Admin post edit link preserves post ID and query on counterpart'
 );
 
-// 7. Switching back from staging targets production with same URI on frontend.
+$_SERVER['REQUEST_URI'] = '/wp-admin/edit.php?post_type=page';
+$bar_admin_list         = new Mock_WP_Admin_Bar();
+Frl_Environment_Manager::add_environment_switcher( $bar_admin_list );
+frl_test_same(
+	'https://stg-pbservicesge-staging.kinsta.cloud/wp-admin/edit.php?post_type=page',
+	$bar_admin_list->nodes['frl-server']['href'] ?? '',
+	'Admin list table link preserves post_type query on counterpart'
+);
+
+// 7. Switching back from staging targets production with same URI.
 $GLOBALS['frl_test_is_admin'] = false;
 $_SERVER['HTTP_HOST']         = 'stg-pbservicesge-staging.kinsta.cloud';
 $_SERVER['REQUEST_URI']       = '/about/';
@@ -282,12 +291,12 @@ Frl_Environment_Manager::add_environment_switcher( $bar_staging );
 frl_test_same(
 	'https://pbservices.ge/about/',
 	$bar_staging->nodes['frl-server']['href'] ?? '',
-	'Option A: staging switcher link targets production with same path on frontend'
+	'Staging switcher link targets production with same path on frontend'
 );
 frl_test_same(
-	'https://pbservices.ge',
-	$bar_staging->nodes['frl-menu-child-environment-counterpart']['href'] ?? '',
-	'Option A: staging submenu includes production homepage shortcut'
+	null,
+	$bar_staging->nodes['frl-menu-child-environment-counterpart'] ?? null,
+	'Staging dropdown excludes production counterpart'
 );
 
 frl_test_done();
