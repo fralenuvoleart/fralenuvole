@@ -69,7 +69,8 @@ add_filter(
 
 /**
  * Map WS Form's legacy `separateDialCode` option to `showSelectedDialCode`
- * expected by bundled intl-tel-input 19.2.19.
+ * expected by bundled intl-tel-input 19.2.19, handling deferred script loads
+ * and RTL dial-code rendering (`+995` instead of `995+`).
  */
 add_action(
 	'wp_print_footer_scripts',
@@ -79,9 +80,10 @@ add_action(
 		}
 		wp_add_inline_script(
 			'ws-form-external-intl-tel-input',
-			'(function(){if(typeof window.intlTelInput!=="function"||window.intlTelInput._frlPatched)return;var o=window.intlTelInput;var w=function(i,c){if(c&&c.separateDialCode&&typeof c.showSelectedDialCode==="undefined"){c.showSelectedDialCode=true;}return o.call(this,i,c);};Object.assign(w,o);w._frlPatched=true;window.intlTelInput=w;})();',
+			'(function(){function p(){if(typeof window.intlTelInput!=="function"||window.intlTelInput._frlPatched)return;var o=window.intlTelInput;var w=function(i,c){if(c&&c.separateDialCode&&typeof c.showSelectedDialCode==="undefined"){c.showSelectedDialCode=true;}return o.call(this,i,c);};Object.assign(w,o);w._frlPatched=true;window.intlTelInput=w;}p();var s=document.getElementById("ws-form-external-intl-tel-input-js");if(s)s.addEventListener("load",p);document.addEventListener("DOMContentLoaded",p);})();',
 			'after'
 		);
+		echo '<style id="frl-iti-rtl-css">[dir="rtl"] .iti__selected-dial-code,[dir="rtl"] .iti__dial-code{direction:ltr;unicode-bidi:isolate;}</style>' . "\n";
 	},
 	1
 );

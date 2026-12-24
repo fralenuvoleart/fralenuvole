@@ -133,4 +133,52 @@ frl_test_same( 'RU:Invalid country code', $tel_partial->meta->intl_tel_input_lab
 frl_test_same( 'Invalid number', $tel_hidden->meta->intl_tel_input_label_number, 'hidden tel field validation label untouched' );
 frl_test_same( 'Invalid number', $text_field->meta->intl_tel_input_label_number, 'non-tel field intl_tel_input_label_number untouched' );
 
+// 4. intl-tel-input 19.2.19 separateDialCode patch handles deferred loads and RTL dial code CSS.
+$GLOBALS['frl_wsf_enqueued_scripts'] = array();
+$GLOBALS['frl_wsf_inline_scripts']   = array();
+
+if ( ! function_exists( 'wp_script_is' ) ) {
+	function wp_script_is( $handle, $status = 'enqueued' ) {
+		return 'enqueued' === $status && in_array( $handle, $GLOBALS['frl_wsf_enqueued_scripts'], true );
+	}
+}
+
+if ( ! function_exists( 'wp_add_inline_script' ) ) {
+	function wp_add_inline_script( $handle, $data, $position = 'after' ) {
+		$GLOBALS['frl_wsf_inline_scripts'][] = array(
+			'handle'   => $handle,
+			'data'     => $data,
+			'position' => $position,
+		);
+		return true;
+	}
+}
+
+$footer_callbacks = $GLOBALS['frl_test']['actions']['wp_print_footer_scripts'][1] ?? array();
+frl_test_same( 1, count( $footer_callbacks ), 'wsform registers wp_print_footer_scripts priority-1 callback' );
+$iti_callback = $footer_callbacks[0][0];
+
+// Not enqueued: no inline script and no RTL CSS output.
+ob_start();
+$iti_callback();
+$output_not_enqueued = ob_get_clean();
+frl_test_same( 0, count( $GLOBALS['frl_wsf_inline_scripts'] ), 'no inline script added when intl-tel-input is not enqueued' );
+frl_test_same( '', $output_not_enqueued, 'no RTL style printed when intl-tel-input is not enqueued' );
+
+// Enqueued: inline script hooks load + DOMContentLoaded and prints RTL isolate CSS.
+$GLOBALS['frl_wsf_enqueued_scripts'] = array( 'ws-form-external-intl-tel-input' );
+ob_start();
+$iti_callback();
+$output_enqueued = ob_get_clean();
+
+frl_test_same( 1, count( $GLOBALS['frl_wsf_inline_scripts'] ), 'inline script added when intl-tel-input is enqueued' );
+$inline = $GLOBALS['frl_wsf_inline_scripts'][0];
+frl_test_same( 'ws-form-external-intl-tel-input', $inline['handle'], 'inline script targets ws-form-external-intl-tel-input' );
+frl_test_same( 'after', $inline['position'], 'inline script position is after' );
+frl_test_ok( false !== strpos( $inline['data'], 'showSelectedDialCode' ), 'inline script maps separateDialCode to showSelectedDialCode' );
+frl_test_ok( false !== strpos( $inline['data'], 'addEventListener("load",p)' ), 'inline script re-runs on deferred script load event' );
+frl_test_ok( false !== strpos( $inline['data'], 'DOMContentLoaded' ), 'inline script falls back to DOMContentLoaded' );
+frl_test_ok( false !== strpos( $output_enqueued, '[dir="rtl"] .iti__selected-dial-code' ), 'RTL CSS targets .iti__selected-dial-code' );
+frl_test_ok( false !== strpos( $output_enqueued, 'direction:ltr;unicode-bidi:isolate;' ), 'RTL CSS isolates dial code as LTR' );
+
 frl_test_done();
