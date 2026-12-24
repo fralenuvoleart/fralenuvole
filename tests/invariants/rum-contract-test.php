@@ -144,10 +144,12 @@ frl_test_same( implode( "\t", $columns ), $lines[0] ?? '', 'header equals FRL_RU
 $fields = isset( $lines[1] ) ? explode( "\t", $lines[1] ) : array();
 frl_test_same( count( $columns ), count( $fields ), 'row has exactly one field per column' );
 frl_test_same( 'submit_blocked', $fields[1] ?? '', 'event lands in the event column' );
-frl_test_same( 49, count( $columns ), 'FRL_RUM_COLUMNS has 49 columns (41 original + 5 + 3 appended)' );
+frl_test_same( 51, count( $columns ), 'FRL_RUM_COLUMNS has 51 columns (41 original + 5 + 3 + 2 appended)' );
 frl_test_same( 'build', $columns[40] ?? '', 'column 41 (index 40) remains build' );
 frl_test_same( 'transfer_kb', $columns[45] ?? '', 'column 46 (index 45) remains transfer_kb' );
-frl_test_same( 'painted_frame', $columns[ count( $columns ) - 1 ], 'last column is painted_frame' );
+frl_test_same( 'painted_frame', $columns[48] ?? '', 'column 49 (index 48) remains painted_frame' );
+frl_test_same( 'utm_content', $columns[49] ?? '', 'column 50 (index 49) is utm_content' );
+frl_test_same( 'utm_term', $columns[50] ?? '', 'column 51 (index 50) is utm_term' );
 $field_at = array_search( 'field', $columns, true );
 frl_test_same( 'email', false !== $field_at ? ( $fields[ $field_at ] ?? '' ) : '', 'field value lands in the field column' );
 $ref_at = array_search( 'form_ref', $columns, true );
@@ -365,6 +367,14 @@ if ( preg_match_all( '/\bvar\s+([^;]+)/', $js_top, $var_stmts ) ) {
 $dup_top_vars = array_keys( array_filter( array_count_values( $top_var_names ), static fn( $n ) => $n > 1 ) );
 frl_test_same( array(), $dup_top_vars, 'no duplicate top-level var declarations in rum.php inline script' );
 frl_test_ok( in_array( 'pf', $top_var_names, true ) && in_array( 'fr', $top_var_names, true ), 'top-level var scanner sees both pf (form helper) and fr (painted frame)' );
+frl_test_ok( in_array( 'utmco', $top_var_names, true ) && in_array( 'utmt', $top_var_names, true ), 'top-level var scanner sees both utmco and utmt' );
+frl_test_ok(
+	false !== strpos( $printer_src, 'utmco=qp("utm_content")' )
+	&& false !== strpos( $printer_src, 'utmt=qp("utm_term")' )
+	&& false !== strpos( $printer_src, '+enc(utmco)' )
+	&& false !== strpos( $printer_src, '+enc(utmt)' ),
+	'inline script captures and encodes utm_content and utm_term'
+);
 frl_test_ok( false !== strpos( $printer_src, 's("started",uq+(iv?"&iv="+iv:""))' ), 'started emits init_visibility param iv' );
 frl_test_ok(
 	false !== strpos( $printer_src, 's("finished",' ) && false !== strpos( $printer_src, '+tk()+vf())' )
@@ -389,6 +399,8 @@ $vis_start_by    = array_combine( $columns, array_pad( explode( "\t", $vis_start
 frl_test_same( 'prerender', $vis_start_by['init_visibility'], 'init_visibility prerender lands in column 47' );
 frl_test_same( '', $vis_start_by['ever_visible'], 'omitted ever_visible stays empty on started' );
 frl_test_same( '', $vis_start_by['painted_frame'], 'omitted painted_frame stays empty on started' );
+frl_test_same( '', $vis_start_by['utm_content'], 'omitted utm_content stays empty on started' );
+frl_test_same( '', $vis_start_by['utm_term'], 'omitted utm_term stays empty on started' );
 
 $vis_ab_logs  = frl_test_rum_request(
 	$tmp,
@@ -443,6 +455,56 @@ $vis_bad_by    = array_combine( $columns, array_pad( explode( "\t", $vis_bad_lin
 frl_test_same( '', $vis_bad_by['init_visibility'], 'unlisted init_visibility is rejected' );
 frl_test_same( '', $vis_bad_by['ever_visible'], 'non-boolean ever_visible is rejected' );
 frl_test_same( '', $vis_bad_by['painted_frame'], 'non-boolean painted_frame is rejected' );
+
+// 11. Appended columns 50-51 (utm_content, utm_term) mirror utm_campaign.
+$utm_long  = str_repeat( 'a', 100 );
+$utm_logs  = frl_test_rum_request(
+	$tmp,
+	true,
+	array(
+		'e'     => 'started',
+		'v'     => 'utm01',
+		'utmc'  => 'Кампанія_2026',
+		'utmco' => 'Креатив_баннер',
+		'utmt'  => 'Ключевое_слово',
+	)
+);
+$utm_files = (array) glob( $utm_logs . '/beacon-*.tsv' );
+$utm_lines = $utm_files ? file( $utm_files[0], FILE_IGNORE_NEW_LINES ) : array();
+$utm_by    = array_combine( $columns, array_pad( explode( "\t", $utm_lines[1] ?? '' ), count( $columns ), '' ) );
+frl_test_same( 'Кампанія_2026', $utm_by['utm_campaign'], 'Cyrillic utm_campaign survives UTF-8 cleaning' );
+frl_test_same( 'Креатив_баннер', $utm_by['utm_content'], 'Cyrillic utm_content survives UTF-8 cleaning' );
+frl_test_same( 'Ключевое_слово', $utm_by['utm_term'], 'Cyrillic utm_term survives UTF-8 cleaning' );
+
+$utm_bad_logs  = frl_test_rum_request(
+	$tmp,
+	true,
+	array(
+		'e'     => 'started',
+		'v'     => 'utm02',
+		'utmco' => $utm_long,
+		'utmt'  => "term\twith\nbreaks",
+	)
+);
+$utm_bad_files = (array) glob( $utm_bad_logs . '/beacon-*.tsv' );
+$utm_bad_lines = $utm_bad_files ? file( $utm_bad_files[0], FILE_IGNORE_NEW_LINES ) : array();
+$utm_bad_by    = array_combine( $columns, array_pad( explode( "\t", $utm_bad_lines[1] ?? '' ), count( $columns ), '' ) );
+frl_test_same( str_repeat( 'a', 80 ), $utm_bad_by['utm_content'], 'utm_content is truncated to 80 bytes' );
+frl_test_same( 'term with breaks', $utm_bad_by['utm_term'], 'tabs and newlines in utm_term cannot break TSV row' );
+
+$utm_long_logs  = frl_test_rum_request(
+	$tmp,
+	true,
+	array(
+		'e'    => 'started',
+		'v'    => 'utm03',
+		'utmt' => str_repeat( 'b', 100 ),
+	)
+);
+$utm_long_files = (array) glob( $utm_long_logs . '/beacon-*.tsv' );
+$utm_long_lines = $utm_long_files ? file( $utm_long_files[0], FILE_IGNORE_NEW_LINES ) : array();
+$utm_long_by    = array_combine( $columns, array_pad( explode( "\t", $utm_long_lines[1] ?? '' ), count( $columns ), '' ) );
+frl_test_same( str_repeat( 'b', 80 ), $utm_long_by['utm_term'], 'utm_term is truncated to 80 bytes' );
 
 // Cleanup.
 foreach ( (array) glob( $tmp . '/wp-content/uploads/fralenuvole/logs/*' ) as $f ) {

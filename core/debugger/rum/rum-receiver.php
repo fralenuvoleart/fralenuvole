@@ -101,6 +101,8 @@ const FRL_RUM_COLUMNS = array(
 	'init_visibility',
 	'ever_visible',
 	'painted_frame',
+	'utm_content',
+	'utm_term',
 );
 
 // Hard cap per day so a flood cannot fill the disk.
@@ -323,6 +325,8 @@ $frl_line = implode(
 		$frl_iv,
 		$frl_ev,
 		$frl_pf,
+		trim( frl_rum_free_text( isset( $frl_in['utmco'] ) ? $frl_in['utmco'] : '', 80 ) ),
+		trim( frl_rum_free_text( isset( $frl_in['utmt'] ) ? $frl_in['utmt'] : '', 80 ) ),
 	)
 ) . "\n";
 
